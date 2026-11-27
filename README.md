@@ -11,11 +11,12 @@ This system consists of **TWO completely independent projects**:
 2. **`vms-backend`**: Java Spring Boot application (REST API, domain logic, JPA persistence, database).
 
 ### Current UI scope
-- `vms-frontend` and `vms-backend` are independent projects with separate version control and dependencies.
-- The app flow is Login → Dashboard or Vehicle List → Register/Edit, using live vehicle records from the backend.
-- Login uses the backend's `/auth/login` endpoint and stores only its short-lived Bearer token in tab-scoped session storage.
-- List, create, update, and delete actions use the backend API.
-- Passwords are sent to the configured API and are never saved in browser storage. Use HTTPS outside local development.
+- `vms-frontend-extended` and `vms-backend-extended` are independent projects with separate version control and dependencies.
+- Navigation shell includes **Dashboard**, **Vehicles**, and **Drivers**.
+- **Dashboard** fetches pre-aggregated fleet, document compliance, driver, and maintenance statistics from `/dashboard/summary` and links cards/charts directly to filtered lists and vehicle details.
+- **Vehicles** uses server-side search, status/expiry filtering, allowlisted sorting, and pagination, plus a full **Vehicle Detail** view with quick status changes (`ACTIVE`, `MAINTENANCE`, `INACTIVE`), driver assignment, private document upload/preview/download/delete with expiry badges, and maintenance history logging.
+- **Drivers** provides full CRUD, duplicate license conflict handling, and bidirectional vehicle assignment visibility.
+- Login uses the backend's `/auth/login` endpoint and stores only its short-lived Bearer token in tab-scoped session storage; authenticated document previews/downloads attach the Bearer header via `http` and Blob URLs.
 
 ---
 

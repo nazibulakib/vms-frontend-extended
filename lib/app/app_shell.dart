@@ -2,17 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:vms_frontend/core/theme/app_theme.dart';
-import 'package:vms_frontend/features/auth/login_screen.dart';
 import 'package:vms_frontend/features/auth/data/auth_service.dart';
+import 'package:vms_frontend/features/auth/login_screen.dart';
 import 'package:vms_frontend/features/dashboard/dashboard_screen.dart';
+import 'package:vms_frontend/features/dashboard/dashboard_summary.dart';
+import 'package:vms_frontend/features/dashboard/data/dashboard_api_client.dart';
+import 'package:vms_frontend/features/drivers/data/driver_api_client.dart';
+import 'package:vms_frontend/features/drivers/data/driver_repository.dart';
+import 'package:vms_frontend/features/drivers/driver.dart';
+import 'package:vms_frontend/features/drivers/driver_detail_screen.dart';
+import 'package:vms_frontend/features/drivers/driver_form_screen.dart';
+import 'package:vms_frontend/features/drivers/driver_list_screen.dart';
 import 'package:vms_frontend/features/vehicles/data/vehicle_api_client.dart';
 import 'package:vms_frontend/features/vehicles/data/vehicle_repository.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
+import 'package:vms_frontend/features/vehicles/vehicle_detail_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_form_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_list_screen.dart';
+import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
 import 'package:vms_frontend/shared/widgets/server_request_progress.dart';
+import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.authService});
@@ -25,45 +36,152 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late final VehicleRepository _vehicleRepository;
-  List<Vehicle> _vehicles = [];
-  bool _isLoading = true;
-  bool _isDeletingVehicle = false;
-  String? _loadError;
-  int _selectedTabIndex = 0; // 0: Dashboard, 1: Vehicles
+  late final DriverRepository _driverRepository;
+  late final DashboardApiClient _dashboardApiClient;
+
+  int _selectedTabIndex = 0; // 0: Dashboard, 1: Vehicles, 2: Drivers
+  bool _isMutating = false;
+
+  // Dashboard state
+  DashboardSummary? _summary;
+  bool _isDashboardLoading = true;
+  String? _dashboardError;
+
+  // Vehicle list state (server-side paginated)
+  VehicleQuery _vehicleQuery = const VehicleQuery();
+  PagedResult<Vehicle>? _vehiclePage;
+  bool _isVehiclesLoading = true;
+  String? _vehiclesError;
+
+  // Driver list state (server-side paginated)
+  DriverQuery _driverQuery = const DriverQuery();
+  PagedResult<Driver>? _driverPage;
+  bool _isDriversLoading = true;
+  String? _driversError;
 
   @override
   void initState() {
     super.initState();
+    String? tokenProvider() => widget.authService.accessToken;
     _vehicleRepository = VehicleRepository(
-      VehicleApiClient(
-        accessTokenProvider: () => widget.authService.accessToken,
-      ),
+      VehicleApiClient(accessTokenProvider: tokenProvider),
     );
-    unawaited(_loadVehicles());
+    _driverRepository = DriverRepository(
+      DriverApiClient(accessTokenProvider: tokenProvider),
+    );
+    _dashboardApiClient = DashboardApiClient(
+      accessTokenProvider: tokenProvider,
+    );
+    unawaited(_loadDashboard());
   }
 
-  Future<void> _loadVehicles() async {
+  Future<void> _loadDashboard() async {
     setState(() {
-      _isLoading = true;
-      _loadError = null;
+      _isDashboardLoading = true;
+      _dashboardError = null;
     });
     try {
-      final vehicles = await _vehicleRepository.listVehicles();
+      final summary = await _dashboardApiClient.fetchSummary();
       if (!mounted) return;
       setState(() {
-        _vehicles = vehicles;
-        _isLoading = false;
+        _summary = summary;
+        _isDashboardLoading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _loadError = error.toString();
-        _isLoading = false;
+        _dashboardError = error.toString();
+        _isDashboardLoading = false;
       });
     }
   }
 
-  Future<void> _openForm({Vehicle? vehicle}) async {
+  Future<void> _loadVehicles([VehicleQuery? nextQuery]) async {
+    final query = nextQuery ?? _vehicleQuery;
+    setState(() {
+      _vehicleQuery = query;
+      _isVehiclesLoading = true;
+      _vehiclesError = null;
+    });
+    try {
+      final page = await _vehicleRepository.listVehicles(query);
+      if (!mounted) return;
+      setState(() {
+        _vehiclePage = page;
+        _isVehiclesLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _vehiclesError = error.toString();
+        _isVehiclesLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadDrivers([DriverQuery? nextQuery]) async {
+    final query = nextQuery ?? _driverQuery;
+    setState(() {
+      _driverQuery = query;
+      _isDriversLoading = true;
+      _driversError = null;
+    });
+    try {
+      final page = await _driverRepository.listDrivers(query);
+      if (!mounted) return;
+      setState(() {
+        _driverPage = page;
+        _isDriversLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _driversError = error.toString();
+        _isDriversLoading = false;
+      });
+    }
+  }
+
+  void _selectTab(int index) {
+    setState(() => _selectedTabIndex = index);
+    if (index == 0) {
+      unawaited(_loadDashboard());
+    } else if (index == 1) {
+      unawaited(_loadVehicles());
+    } else if (index == 2) {
+      unawaited(_loadDrivers());
+    }
+  }
+
+  void _navigateToFilteredVehicles({
+    VehicleStatus? status,
+    VehicleExpiryStatus? expiryStatus,
+  }) {
+    final nextQuery = VehicleQuery(
+      status: status,
+      expiryStatus: expiryStatus,
+      size: _vehicleQuery.size,
+      sortBy: _vehicleQuery.sortBy,
+      sortDir: _vehicleQuery.sortDir,
+    );
+    setState(() {
+      _selectedTabIndex = 1;
+      _vehicleQuery = nextQuery;
+    });
+    unawaited(_loadVehicles(nextQuery));
+  }
+
+  void _refreshActiveAndDashboard() {
+    unawaited(_loadDashboard());
+    if (_selectedTabIndex == 1 || _vehiclePage != null) {
+      unawaited(_loadVehicles());
+    }
+    if (_selectedTabIndex == 2 || _driverPage != null) {
+      unawaited(_loadDrivers());
+    }
+  }
+
+  Future<Vehicle?> _openVehicleForm({Vehicle? vehicle}) async {
     final result = await Navigator.of(context).push<dynamic>(
       MaterialPageRoute<dynamic>(
         builder: (_) => VehicleFormScreen(
@@ -71,29 +189,27 @@ class _AppShellState extends State<AppShell> {
           onSave: (draft) => vehicle == null
               ? _vehicleRepository.createVehicle(draft)
               : _vehicleRepository.updateVehicle(draft),
-          onNavigateToDashboard: () {
-            if (mounted) setState(() => _selectedTabIndex = 0);
-          },
-          onNavigateToVehicles: () {
-            if (mounted) setState(() => _selectedTabIndex = 1);
-          },
+          onNavigateToDashboard: () => _selectTab(0),
+          onNavigateToVehicles: () => _selectTab(1),
+          onNavigateToDrivers: () => _selectTab(2),
         ),
       ),
     );
-    if (result == null || !mounted) return;
+    if (!mounted || result == null) return null;
     if (result == 'nav_dashboard') {
-      setState(() => _selectedTabIndex = 0);
-      return;
+      _selectTab(0);
+      return null;
     }
     if (result == 'nav_vehicles') {
-      setState(() => _selectedTabIndex = 1);
-      return;
+      _selectTab(1);
+      return null;
+    }
+    if (result == 'nav_drivers') {
+      _selectTab(2);
+      return null;
     }
     if (result is Vehicle) {
-      setState(() {
-        _vehicles = [..._vehicles.where((item) => item.id != result.id), result]
-          ..sort((a, b) => a.vehicleNumber.compareTo(b.vehicleNumber));
-      });
+      _refreshActiveAndDashboard();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -103,119 +219,128 @@ class _AppShellState extends State<AppShell> {
           ),
         ),
       );
+      return result;
     }
+    return null;
   }
 
-  Future<void> _deleteVehicle(Vehicle vehicle) async {
-    final shouldDelete = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        title: const Text('Delete vehicle?'),
-        content: Text('Remove ${vehicle.vehicleNumber} from your fleet?'),
-        actions: [
-          OutlinedButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.statusDisconnectedText,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete vehicle'),
-          ),
-        ],
-      ),
+  Future<bool> _deleteVehicle(Vehicle vehicle) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete vehicle?',
+      message:
+          'Remove ${vehicle.vehicleNumber} along with its documents and maintenance history?',
+      confirmLabel: 'Delete vehicle',
     );
-    if (shouldDelete != true || !mounted) return;
-    setState(() => _isDeletingVehicle = true);
+    if (!confirmed || !mounted) return false;
+    setState(() => _isMutating = true);
     try {
       await _vehicleRepository.deleteVehicle(vehicle.id);
-      if (!mounted) return;
-      setState(() {
-        _vehicles = _vehicles.where((item) => item.id != vehicle.id).toList();
-      });
+      if (!mounted) return false;
+      setState(() => _isMutating = false);
+      _refreshActiveAndDashboard();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Vehicle deleted successfully.')),
       );
+      return true;
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => _isDeletingVehicle = false);
+      if (!mounted) return false;
+      setState(() => _isMutating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+      return false;
     }
   }
 
-  Widget _mainContentView() {
-    if (_isLoading) {
-      return const LoadingIndicator(message: 'Loading fleet data…');
-    }
-    if (_loadError != null) {
-      return ErrorView(
-        title: 'Could not load fleet data',
-        message: _loadError!,
-        onRetry: _loadVehicles,
-      );
-    }
-
-    return Stack(
-      children: [
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0.02, 0),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            );
-          },
-          child: _selectedTabIndex == 0
-              ? DashboardScreen(
-                  key: const ValueKey('DashboardView'),
-                  vehicles: List.unmodifiable(_vehicles),
-                  onNavigateToVehicles: () =>
-                      setState(() => _selectedTabIndex = 1),
-                  onCreateVehicle: () => _openForm(),
-                  onRefresh: _loadVehicles,
-                )
-              : VehicleListScreen(
-                  key: const ValueKey('VehicleListView'),
-                  vehicles: List.unmodifiable(_vehicles),
-                  onCreate: () => _openForm(),
-                  onEdit: (vehicle) => _openForm(vehicle: vehicle),
-                  onDelete: _deleteVehicle,
-                  onRefresh: _loadVehicles,
-                ),
+  Future<void> _openVehicleDetail(String vehicleId) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => VehicleDetailScreen(
+          vehicleId: vehicleId,
+          vehicleRepository: _vehicleRepository,
+          driverRepository: _driverRepository,
+          onEditVehicle: (v) => _openVehicleForm(vehicle: v),
+          onDeleteVehicle: _deleteVehicle,
+          onOpenDriver: _openDriverDetail,
+          onChanged: _refreshActiveAndDashboard,
+          onNavigateTab: _selectTab,
         ),
-        if (_isDeletingVehicle)
-          Positioned.fill(
-            child: ColoredBox(
-              color: const Color(0x66000000),
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: AppTheme.cardShadow,
-                  ),
-                  child: const ServerRequestProgress(),
-                ),
-              ),
-            ),
-          ),
-      ],
+      ),
     );
+    if (mounted) _refreshActiveAndDashboard();
+  }
+
+  Future<Driver?> _openDriverForm({Driver? driver}) async {
+    final result = await Navigator.of(context).push<dynamic>(
+      MaterialPageRoute<dynamic>(
+        builder: (_) => DriverFormScreen(
+          driver: driver,
+          onSave: (draft) => driver == null
+              ? _driverRepository.createDriver(draft)
+              : _driverRepository.updateDriver(draft),
+          onNavigateTab: _selectTab,
+        ),
+      ),
+    );
+    if (!mounted || result is! Driver) return null;
+    _refreshActiveAndDashboard();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          driver == null
+              ? 'Driver registered successfully.'
+              : 'Driver updated successfully.',
+        ),
+      ),
+    );
+    return result;
+  }
+
+  Future<bool> _deleteDriver(Driver driver) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete driver?',
+      message: 'Remove ${driver.fullName} (${driver.licenseNumber})?',
+      confirmLabel: 'Delete driver',
+    );
+    if (!confirmed || !mounted) return false;
+    setState(() => _isMutating = true);
+    try {
+      await _driverRepository.deleteDriver(driver.id);
+      if (!mounted) return false;
+      setState(() => _isMutating = false);
+      _refreshActiveAndDashboard();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Driver deleted successfully.')),
+      );
+      return true;
+    } catch (error) {
+      if (!mounted) return false;
+      setState(() => _isMutating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+      return false;
+    }
+  }
+
+  Future<void> _openDriverDetail(String driverId) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DriverDetailScreen(
+          driverId: driverId,
+          driverRepository: _driverRepository,
+          vehicleRepository: _vehicleRepository,
+          onEditDriver: (d) => _openDriverForm(driver: d),
+          onDeleteDriver: _deleteDriver,
+          onOpenVehicle: _openVehicleDetail,
+          onChanged: _refreshActiveAndDashboard,
+          onNavigateTab: _selectTab,
+        ),
+      ),
+    );
+    if (mounted) _refreshActiveAndDashboard();
   }
 
   Future<void> _signOut() async {
@@ -231,323 +356,98 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.sizeOf(context).width >= 860;
+  String get _headerTitle => switch (_selectedTabIndex) {
+    0 => 'Dashboard',
+    1 => 'Vehicle List',
+    _ => 'Drivers',
+  };
 
-    return Scaffold(
-      backgroundColor: AppTheme.canvas,
-      appBar: isDesktop
-          ? null
-          : AppBar(
-              title: Text(
-                _selectedTabIndex == 0 ? 'Dashboard' : 'Vehicle List',
-                style: const TextStyle(
-                  color: AppTheme.ink,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              backgroundColor: Colors.white,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              actions: [
-                IconButton(
-                  tooltip: 'Sign out',
-                  onPressed: _signOut,
-                  icon: const Icon(Icons.logout_rounded, size: 20),
-                ),
-              ],
-            ),
-      drawer: isDesktop
-          ? null
-          : Drawer(
-              backgroundColor: AppTheme.starkNavy,
-              child: SafeArea(
-                child: _SidebarContent(
-                  selectedTabIndex: _selectedTabIndex,
-                  onTabSelected: (index) {
-                    Navigator.pop(context);
-                    setState(() => _selectedTabIndex = index);
-                  },
-                  onSignOut: () {
-                    Navigator.pop(context);
-                    _signOut();
-                  },
-                ),
-              ),
-            ),
-      body: Row(
-        children: [
-          if (isDesktop)
-            SizedBox(
-              width: 220,
-              child: Material(
-                color: AppTheme.starkNavy,
-                child: SafeArea(
-                  child: _SidebarContent(
-                    selectedTabIndex: _selectedTabIndex,
-                    onTabSelected: (index) =>
-                        setState(() => _selectedTabIndex = index),
-                    onSignOut: _signOut,
-                  ),
-                ),
-              ),
-            ),
-          Expanded(
-            child: Column(
-              children: [
-                if (isDesktop)
-                  _TopHeaderBar(
-                    currentTabTitle: _selectedTabIndex == 0
-                        ? 'Dashboard'
-                        : 'Vehicle List',
-                    onSignOut: _signOut,
-                  ),
-                Expanded(child: _mainContentView()),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _buildActiveView() {
+    switch (_selectedTabIndex) {
+      case 0:
+        if (_isDashboardLoading && _summary == null) {
+          return const LoadingIndicator(message: 'Loading dashboard metrics…');
+        }
+        if (_dashboardError != null && _summary == null) {
+          return ErrorView(
+            title: 'Could not load dashboard',
+            message: _dashboardError!,
+            onRetry: _loadDashboard,
+          );
+        }
+        return DashboardScreen(
+          key: const ValueKey('DashboardView'),
+          summary: _summary!,
+          onNavigateToVehicles: _navigateToFilteredVehicles,
+          onNavigateToDrivers: () => _selectTab(2),
+          onOpenVehicle: _openVehicleDetail,
+          onCreateVehicle: () => unawaited(_openVehicleForm()),
+          onCreateDriver: () => unawaited(_openDriverForm()),
+          onRefresh: _loadDashboard,
+        );
+      case 1:
+        return VehicleListScreen(
+          key: const ValueKey('VehicleListView'),
+          result: _vehiclePage,
+          query: _vehicleQuery,
+          isLoading: _isVehiclesLoading,
+          errorMessage: _vehiclesError,
+          onQueryChanged: _loadVehicles,
+          onRefresh: _loadVehicles,
+          onCreate: () => unawaited(_openVehicleForm()),
+          onView: (v) => unawaited(_openVehicleDetail(v.id)),
+          onEdit: (v) => unawaited(_openVehicleForm(vehicle: v)),
+          onDelete: (v) => unawaited(_deleteVehicle(v)),
+        );
+      default:
+        return DriverListScreen(
+          key: const ValueKey('DriverListView'),
+          result: _driverPage,
+          query: _driverQuery,
+          isLoading: _isDriversLoading,
+          errorMessage: _driversError,
+          onQueryChanged: _loadDrivers,
+          onRefresh: _loadDrivers,
+          onCreate: () => unawaited(_openDriverForm()),
+          onView: (d) => unawaited(_openDriverDetail(d.id)),
+          onEdit: (d) => unawaited(_openDriverForm(driver: d)),
+          onDelete: (d) => unawaited(_deleteDriver(d)),
+          onOpenVehicle: (vid) => unawaited(_openVehicleDetail(vid)),
+        );
+    }
   }
-}
-
-class _TopHeaderBar extends StatelessWidget {
-  const _TopHeaderBar({required this.currentTabTitle, required this.onSignOut});
-
-  final String currentTabTitle;
-  final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: AppTheme.border)),
-      ),
-      child: Row(
+    return StarkShellScaffold(
+      selectedTabIndex: _selectedTabIndex,
+      headerTitle: _headerTitle,
+      onTabSelected: _selectTab,
+      onSignOut: _signOut,
+      body: Stack(
         children: [
-          // Breadcrumb Title
-          Text(
-            currentTabTitle,
-            style: const TextStyle(
-              color: AppTheme.ink,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: _buildActiveView(),
           ),
-          const Spacer(),
-
-          const Spacer(),
-          PopupMenuButton<String>(
-            tooltip: 'Account',
-            onSelected: (value) {
-              if (value == 'logout') onSignOut();
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'logout',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.logout_rounded,
-                      size: 18,
-                      color: AppTheme.mutedInk,
-                    ),
-                    SizedBox(width: 8),
-                    Text('Sign out'),
-                  ],
-                ),
-              ),
-            ],
-            child: const CircleAvatar(
-              radius: 16,
-              backgroundColor: AppTheme.starkBlueLight,
-              child: Icon(
-                Icons.person_rounded,
-                size: 18,
-                color: AppTheme.starkBlue,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SidebarContent extends StatelessWidget {
-  const _SidebarContent({
-    required this.selectedTabIndex,
-    required this.onTabSelected,
-    required this.onSignOut,
-  });
-
-  final int selectedTabIndex;
-  final ValueChanged<int> onTabSelected;
-  final VoidCallback onSignOut;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Brand Logo Lockup
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppTheme.starkNavy,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: AppTheme.starkBlueLight.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(7),
-                  child: Image.asset(
-                    'assets/images/stark_logo.jpg',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const Center(
-                      child: Text(
-                        'S',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'STARK',
-                    style: TextStyle(
+          if (_isMutating)
+            Positioned.fill(
+              child: ColoredBox(
+                color: const Color(0x66000000),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
                       color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.5,
-                      height: 1.1,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: AppTheme.cardShadow,
                     ),
+                    child: const ServerRequestProgress(),
                   ),
-                  Text(
-                    'VMS',
-                    style: TextStyle(
-                      color: AppTheme.sidebarMuted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        // Navigation Items: Dashboard (0) & Vehicles (1)
-        _SidebarNavItem(
-          icon: Icons.dashboard_outlined,
-          label: 'Dashboard',
-          isSelected: selectedTabIndex == 0,
-          onTap: () => onTabSelected(0),
-        ),
-        const SizedBox(height: 6),
-        _SidebarNavItem(
-          icon: Icons.directions_car_outlined,
-          label: 'Vehicles',
-          isSelected: selectedTabIndex == 1,
-          onTap: () => onTabSelected(1),
-        ),
-
-        const Spacer(),
-
-        // Sign out button
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-          child: Material(
-            color: Colors.transparent,
-            child: ListTile(
-              leading: const Icon(
-                Icons.logout_rounded,
-                color: AppTheme.sidebarMuted,
-                size: 20,
-              ),
-              title: const Text(
-                'Sign out',
-                style: TextStyle(
-                  color: AppTheme.sidebarMuted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
                 ),
               ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
-              onTap: onSignOut,
             ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SidebarNavItem extends StatelessWidget {
-  const _SidebarNavItem({
-    required this.icon,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      child: Material(
-        color: isSelected ? AppTheme.starkBlue : Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
-        child: ListTile(
-          dense: true,
-          leading: Icon(
-            icon,
-            color: isSelected ? Colors.white : AppTheme.sidebarMuted,
-            size: 20,
-          ),
-          title: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.white : AppTheme.sidebarMuted,
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-          hoverColor: isSelected
-              ? AppTheme.starkBlue
-              : Colors.white.withValues(alpha: 0.08),
-          onTap: onTap,
-        ),
+        ],
       ),
     );
   }
