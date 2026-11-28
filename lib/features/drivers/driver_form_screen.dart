@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vms_frontend/core/theme/app_theme.dart';
 import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/features/drivers/driver.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 
 class DriverFormScreen extends StatefulWidget {
@@ -105,35 +106,40 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
     final content = ListView(
       padding: EdgeInsets.all(width < 600 ? 16 : 28),
       children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Back to drivers',
-              icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              _isEditing ? 'Edit Driver' : 'Register Driver',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.ink,
-                letterSpacing: -0.3,
+        AnimatedEntrance(
+          delayMs: 0,
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Back to drivers',
+                icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                onPressed: () => Navigator.of(context).pop(),
               ),
-            ),
-          ],
+              const SizedBox(width: 4),
+              Text(
+                _isEditing ? 'Edit Driver' : 'Register Driver',
+                style: AppTheme.displayStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink,
+                  letterSpacing: -0.4,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 18),
-        Container(
-          padding: EdgeInsets.all(width < 600 ? 18 : 28),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.border),
-            boxShadow: AppTheme.cardShadow,
-          ),
-          child: Form(
+        AnimatedEntrance(
+          delayMs: 50,
+          child: Container(
+            padding: EdgeInsets.all(width < 600 ? 18 : 28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+              border: Border.all(color: AppTheme.border),
+              boxShadow: AppTheme.cardShadow,
+            ),
+            child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,6 +265,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ],

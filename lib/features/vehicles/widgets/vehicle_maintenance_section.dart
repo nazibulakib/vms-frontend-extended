@@ -9,6 +9,7 @@ import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 
 Future<bool?> showMaintenanceRecordDialog(
   BuildContext context, {
@@ -64,44 +65,21 @@ class VehicleMaintenanceCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.build_circle_outlined,
-                    size: 18,
-                    color: AppTheme.starkBlue,
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Maintenance History',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.ink,
-                    ),
-                  ),
-                ],
-              ),
-              FilledButton.icon(
-                onPressed: isBusy ? null : onAdd,
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Log Maintenance'),
-              ),
-            ],
+          SectionCardHeader(
+            icon: Icons.build_circle_outlined,
+            title: 'Maintenance History',
+            trailing: FilledButton.icon(
+              onPressed: isBusy ? null : onAdd,
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Log Maintenance'),
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(

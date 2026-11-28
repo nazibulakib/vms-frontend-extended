@@ -11,6 +11,7 @@ import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/server_request_progress.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 
@@ -285,35 +286,40 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     final formContent = ListView(
       padding: EdgeInsets.all(width < 600 ? 16 : 28),
       children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Back to vehicle list',
-              icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              onPressed: () => Navigator.of(context).pop(_createdVehicle),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              _isEditing ? 'Edit Vehicle' : 'Register Vehicle',
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.ink,
-                letterSpacing: -0.3,
+        AnimatedEntrance(
+          delayMs: 0,
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Back to vehicle list',
+                icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                onPressed: () => Navigator.of(context).pop(_createdVehicle),
               ),
-            ),
-          ],
+              const SizedBox(width: 4),
+              Text(
+                _isEditing ? 'Edit Vehicle' : 'Register Vehicle',
+                style: AppTheme.displayStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink,
+                  letterSpacing: -0.4,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 18),
-        Container(
-          padding: EdgeInsets.all(width < 600 ? 18 : 28),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.border),
-            boxShadow: AppTheme.cardShadow,
-          ),
-          child: Form(
+        AnimatedEntrance(
+          delayMs: 50,
+          child: Container(
+            padding: EdgeInsets.all(width < 600 ? 18 : 28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+              border: Border.all(color: AppTheme.border),
+              boxShadow: AppTheme.cardShadow,
+            ),
+            child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -382,9 +388,10 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
               ],
             ),
           ),
+          ),
         ),
         const SizedBox(height: 20),
-        _buildDocumentsSection(),
+        AnimatedEntrance(delayMs: 100, child: _buildDocumentsSection()),
         const SizedBox(height: 20),
         if (_saveError != null) ...[
           Container(
@@ -520,46 +527,23 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.description_outlined,
-                    size: 18,
-                    color: AppTheme.starkBlue,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Vehicle Documents (${_pendingDocuments.length})',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.ink,
-                    ),
-                  ),
-                ],
-              ),
-              OutlinedButton.icon(
-                onPressed: _isSaving
-                    ? null
-                    : () => unawaited(_addOrEditPendingDocument()),
-                icon: const Icon(Icons.upload_file_rounded, size: 16),
-                label: const Text('Add Document'),
-              ),
-            ],
+          SectionCardHeader(
+            icon: Icons.description_outlined,
+            title: 'Vehicle Documents (${_pendingDocuments.length})',
+            trailing: OutlinedButton.icon(
+              onPressed: _isSaving
+                  ? null
+                  : () => unawaited(_addOrEditPendingDocument()),
+              icon: const Icon(Icons.upload_file_rounded, size: 16),
+              label: const Text('Add Document'),
+            ),
           ),
           const SizedBox(height: 6),
           const Text(

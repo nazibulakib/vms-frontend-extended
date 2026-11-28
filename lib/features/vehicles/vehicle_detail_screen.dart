@@ -14,6 +14,7 @@ import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_secti
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
@@ -314,43 +315,54 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
           ListView(
             padding: EdgeInsets.all(padding),
             children: [
-              _buildHeader(vehicle),
+              AnimatedEntrance(delayMs: 0, child: _buildHeader(vehicle)),
               const SizedBox(height: 18),
-              if (width >= 960)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 5, child: _buildOverviewCard(vehicle)),
-                    const SizedBox(width: 20),
-                    Expanded(flex: 4, child: _buildDriverCard(vehicle)),
-                  ],
-                )
-              else ...[
-                _buildOverviewCard(vehicle),
-                const SizedBox(height: 16),
-                _buildDriverCard(vehicle),
-              ],
-              const SizedBox(height: 20),
-              VehicleDocumentsCard(
-                docList: docs,
-                isBusy: _isMutating,
-                onUpload: () => unawaited(_openDocumentDialog()),
-                onView: (doc) => unawaited(
-                  _viewOrDownloadDocument(doc, forceDownload: false),
-                ),
-                onDownload: (doc) => unawaited(
-                  _viewOrDownloadDocument(doc, forceDownload: true),
-                ),
-                onEdit: (doc) => unawaited(_openDocumentDialog(doc)),
-                onDelete: (doc) => unawaited(_deleteDocument(doc)),
+              AnimatedEntrance(
+                delayMs: 50,
+                child: width >= 960
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 5, child: _buildOverviewCard(vehicle)),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 4, child: _buildDriverCard(vehicle)),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          _buildOverviewCard(vehicle),
+                          const SizedBox(height: 16),
+                          _buildDriverCard(vehicle),
+                        ],
+                      ),
               ),
               const SizedBox(height: 20),
-              VehicleMaintenanceCard(
-                history: maint,
-                isBusy: _isMutating,
-                onAdd: () => unawaited(_openMaintenanceDialog()),
-                onEdit: (rec) => unawaited(_openMaintenanceDialog(rec)),
-                onDelete: (rec) => unawaited(_deleteMaintenanceRecord(rec)),
+              AnimatedEntrance(
+                delayMs: 100,
+                child: VehicleDocumentsCard(
+                  docList: docs,
+                  isBusy: _isMutating,
+                  onUpload: () => unawaited(_openDocumentDialog()),
+                  onView: (doc) => unawaited(
+                    _viewOrDownloadDocument(doc, forceDownload: false),
+                  ),
+                  onDownload: (doc) => unawaited(
+                    _viewOrDownloadDocument(doc, forceDownload: true),
+                  ),
+                  onEdit: (doc) => unawaited(_openDocumentDialog(doc)),
+                  onDelete: (doc) => unawaited(_deleteDocument(doc)),
+                ),
+              ),
+              const SizedBox(height: 20),
+              AnimatedEntrance(
+                delayMs: 150,
+                child: VehicleMaintenanceCard(
+                  history: maint,
+                  isBusy: _isMutating,
+                  onAdd: () => unawaited(_openMaintenanceDialog()),
+                  onEdit: (rec) => unawaited(_openMaintenanceDialog(rec)),
+                  onDelete: (rec) => unawaited(_deleteMaintenanceRecord(rec)),
+                ),
               ),
             ],
           ),
@@ -403,11 +415,10 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   children: [
                     Text(
                       vehicle.vehicleNumber,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
+                      style: AppTheme.monoStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.ink,
-                        letterSpacing: -0.3,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -473,20 +484,16 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Vehicle Overview & Status',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.ink,
-            ),
+          const SectionCardHeader(
+            icon: Icons.directions_car_outlined,
+            title: 'Vehicle Overview & Status',
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -540,37 +547,22 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.badge_outlined,
-                size: 18,
-                color: AppTheme.starkBlue,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Assigned Driver',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
-                  ),
-                ),
-              ),
-              if (driver != null)
-                TextButton(
-                  onPressed: _isMutating ? null : _assignDriverDialog,
-                  child: const Text('Change'),
-                ),
-            ],
+          SectionCardHeader(
+            icon: Icons.badge_outlined,
+            title: 'Assigned Driver',
+            trailing: driver != null
+                ? TextButton(
+                    onPressed: _isMutating ? null : _assignDriverDialog,
+                    child: const Text('Change'),
+                  )
+                : null,
           ),
           const SizedBox(height: 12),
           if (driver == null) ...[

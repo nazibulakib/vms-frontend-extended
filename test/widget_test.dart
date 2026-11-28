@@ -14,6 +14,7 @@ import 'package:vms_frontend/features/vehicles/vehicle_form_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_list_screen.dart';
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section.dart';
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_section.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 
 void main() {
   testWidgets('Login validates required credentials before sending', (
@@ -122,6 +123,16 @@ void main() {
     expect(find.text('BDT 48,500.00'), findsOneWidget);
     expect(find.text('Document Expiry Watchlist (≤30d)'), findsOneWidget);
     expect(find.text('Recent Maintenance'), findsOneWidget);
+
+    final progressBars = tester
+        .widgetList<AnimatedProgressFill>(find.byType(AnimatedProgressFill))
+        .toList();
+    expect(progressBars.length, greaterThanOrEqualTo(8));
+    expect(progressBars[0].progress, closeTo(0.4, 0.001)); // 2/5 assigned
+    expect(progressBars[1].progress, closeTo(0.6, 0.001)); // 3/5 active
+    expect(progressBars[4].progress, closeTo(0.2, 0.001)); // 1/5 expired
+    expect(progressBars[5].progress, closeTo(0.2, 0.001)); // 1/5 expiring soon
+    expect(progressBars[7].progress, closeTo(14500.0 / 48500.0, 0.001)); // 30d share
 
     await tester.tap(find.text('Expired Docs'));
     await tester.pumpAndSettle();

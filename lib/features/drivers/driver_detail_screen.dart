@@ -10,6 +10,7 @@ import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
@@ -158,104 +159,108 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
           ListView(
             padding: EdgeInsets.all(padding),
             children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Back to drivers',
-                        icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      const SizedBox(width: 4),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                driver.fullName,
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppTheme.ink,
+              AnimatedEntrance(
+                delayMs: 0,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Back to drivers',
+                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        const SizedBox(width: 4),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  driver.fullName,
+                                  style: AppTheme.displayStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.ink,
+                                  ),
                                 ),
+                                const SizedBox(width: 10),
+                                DriverStatusBadge(status: driver.status),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'License: ${driver.licenseNumber} • ${driver.phone}',
+                              style: const TextStyle(
+                                color: AppTheme.mutedInk,
+                                fontSize: 13,
                               ),
-                              const SizedBox(width: 10),
-                              DriverStatusBadge(status: driver.status),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'License: ${driver.licenseNumber} • ${driver.phone}',
-                            style: const TextStyle(
-                              color: AppTheme.mutedInk,
-                              fontSize: 13,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final updated = await widget.onEditDriver(driver);
+                            if (updated != null && mounted) {
+                              await _loadDriver();
+                            }
+                          },
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Edit'),
+                        ),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.statusDisconnectedText,
+                            side: const BorderSide(
+                              color: AppTheme.statusDisconnectedBorder,
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final updated = await widget.onEditDriver(driver);
-                          if (updated != null && mounted) {
-                            await _loadDriver();
-                          }
-                        },
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Edit'),
-                      ),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.statusDisconnectedText,
-                          side: const BorderSide(
-                            color: AppTheme.statusDisconnectedBorder,
+                          onPressed: () async {
+                            final navigator = Navigator.of(context);
+                            final deleted = await widget.onDeleteDriver(driver);
+                            if (deleted && mounted) {
+                              navigator.pop();
+                            }
+                          },
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 16,
                           ),
+                          label: const Text('Delete'),
                         ),
-                        onPressed: () async {
-                          final navigator = Navigator.of(context);
-                          final deleted = await widget.onDeleteDriver(driver);
-                          if (deleted && mounted) {
-                            navigator.pop();
-                          }
-                        },
-                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                        label: const Text('Delete'),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.border),
-                  boxShadow: AppTheme.cardShadow,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Driver Details',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+              AnimatedEntrance(
+                delayMs: 50,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    border: Border.all(color: AppTheme.border),
+                    boxShadow: AppTheme.cardShadow,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionCardHeader(
+                        icon: Icons.badge_outlined,
+                        title: 'Driver Details',
                       ),
-                    ),
                     const SizedBox(height: 14),
                     Wrap(
                       spacing: 28,
@@ -298,27 +303,26 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
                     ],
                   ],
                 ),
+                ),
               ),
               const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.border),
-                  boxShadow: AppTheme.cardShadow,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Vehicle Assignment',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+              AnimatedEntrance(
+                delayMs: 100,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    border: Border.all(color: AppTheme.border),
+                    boxShadow: AppTheme.cardShadow,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionCardHeader(
+                        icon: Icons.directions_car_outlined,
+                        title: 'Vehicle Assignment',
                       ),
-                    ),
                     const SizedBox(height: 12),
                     if (assigned == null) ...[
                       const Text(
@@ -355,7 +359,7 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
                               children: [
                                 Text(
                                   assigned.vehicleNumber,
-                                  style: const TextStyle(
+                                  style: AppTheme.monoStyle(
                                     color: AppTheme.ink,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -398,6 +402,7 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
                       ),
                     ],
                   ],
+                ),
                 ),
               ),
             ],

@@ -637,11 +637,11 @@ class _StarkBrandHeader extends StatelessWidget {
         const SizedBox(height: 14),
 
         // Brand Name: STARK
-        const Text(
+        Text(
           'STARK',
-          style: TextStyle(
+          style: AppTheme.displayStyle(
             color: Colors.white,
-            fontSize: 24,
+            fontSize: 25,
             fontWeight: FontWeight.w900,
             letterSpacing: 3.5,
             height: 1.1,

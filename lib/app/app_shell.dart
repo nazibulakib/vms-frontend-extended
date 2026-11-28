@@ -495,26 +495,45 @@ class _AppShellState extends State<AppShell> {
       body: Stack(
         children: [
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
+            duration: const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.015),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              );
+            },
             child: _buildActiveView(),
           ),
-          if (_isMutating)
-            Positioned.fill(
-              child: ColoredBox(
-                color: const Color(0x66000000),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: AppTheme.cardShadow,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: _isMutating
+                ? Positioned.fill(
+                    key: const ValueKey('MutatingOverlay'),
+                    child: ColoredBox(
+                      color: const Color(0x66000000),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: AppTheme.floatingShadow,
+                          ),
+                          child: const ServerRequestProgress(),
+                        ),
+                      ),
                     ),
-                    child: const ServerRequestProgress(),
-                  ),
-                ),
-              ),
-            ),
+                  )
+                : const SizedBox.shrink(key: ValueKey('IdleOverlay')),
+          ),
         ],
       ),
     );

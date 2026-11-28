@@ -7,6 +7,7 @@ import 'package:vms_frontend/features/drivers/driver.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/pagination_bar.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
@@ -123,46 +124,51 @@ class _DriverListScreenState extends State<DriverListScreen> {
         return ListView(
           padding: EdgeInsets.all(padding),
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Drivers',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
-                        letterSpacing: -0.3,
+            AnimatedEntrance(
+              delayMs: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Drivers',
+                        style: AppTheme.displayStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                          letterSpacing: -0.4,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Manage licensed drivers and active vehicle assignments.',
-                      style: TextStyle(color: AppTheme.mutedInk, fontSize: 12),
-                    ),
-                  ],
-                ),
-                FilledButton.icon(
-                  onPressed: widget.onCreate,
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text('New Driver'),
-                ),
-              ],
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Manage licensed drivers and active vehicle assignments.',
+                        style: TextStyle(color: AppTheme.mutedInk, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                  FilledButton.icon(
+                    onPressed: widget.onCreate,
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text('New Driver'),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 18),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.border),
-                boxShadow: AppTheme.cardShadow,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+            AnimatedEntrance(
+              delayMs: 60,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                  border: Border.all(color: AppTheme.border),
+                  boxShadow: AppTheme.cardShadow,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Wrap(
@@ -418,6 +424,7 @@ class _DriverListScreenState extends State<DriverListScreen> {
                 ],
               ),
             ),
+            ),
           ],
         );
       },
@@ -489,10 +496,10 @@ class _DriverDesktopTable extends StatelessWidget {
                     children: [
                       Text(
                         driver.licenseNumber,
-                        style: const TextStyle(
+                        style: AppTheme.monoStyle(
                           color: AppTheme.ink,
                           fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                          fontSize: 12.5,
                         ),
                       ),
                       if (driver.licenseExpiryDate != null)
@@ -532,9 +539,9 @@ class _DriverDesktopTable extends StatelessWidget {
                             ),
                             child: Text(
                               '${assigned.vehicleNumber} • ${assigned.brand}',
-                              style: const TextStyle(
+                              style: AppTheme.monoStyle(
                                 color: AppTheme.starkBlueDark,
-                                fontSize: 12,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -616,22 +623,18 @@ class _DriverMobileCards extends StatelessWidget {
     return Column(
       children: drivers.map((driver) {
         final assigned = driver.assignedVehicle;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => onView(driver),
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: InteractiveHoverCard(
+            padding: const EdgeInsets.all(14),
+            borderRadius: 10,
+            onTap: () => onView(driver),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
                         driver.fullName,
                         style: const TextStyle(
@@ -641,10 +644,9 @@ class _DriverMobileCards extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-                  DriverStatusBadge(status: driver.status),
-                ],
-              ),
+                    DriverStatusBadge(status: driver.status),
+                  ],
+                ),
               const SizedBox(height: 6),
               Text(
                 '${driver.licenseNumber} • ${driver.phone}',
@@ -704,6 +706,7 @@ class _DriverMobileCards extends StatelessWidget {
                 ],
               ),
             ],
+          ),
           ),
         );
       }).toList(),

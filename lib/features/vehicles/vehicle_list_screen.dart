@@ -5,6 +5,7 @@ import 'package:vms_frontend/core/theme/app_theme.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/pagination_bar.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
@@ -124,47 +125,52 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
         return ListView(
           padding: EdgeInsets.all(padding),
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Vehicle List',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
-                        letterSpacing: -0.3,
+            AnimatedEntrance(
+              delayMs: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Vehicle List',
+                        style: AppTheme.displayStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink,
+                          letterSpacing: -0.4,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Manage vehicles, compliance status, drivers, and service records.',
-                      style: TextStyle(color: AppTheme.mutedInk, fontSize: 12),
-                    ),
-                  ],
-                ),
-                FilledButton.icon(
-                  onPressed: widget.onCreate,
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text('New Vehicle'),
-                ),
-              ],
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Manage vehicles, compliance status, drivers, and service records.',
+                        style: TextStyle(color: AppTheme.mutedInk, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                  FilledButton.icon(
+                    onPressed: widget.onCreate,
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text('New Vehicle'),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 18),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.border),
-                boxShadow: AppTheme.cardShadow,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+            AnimatedEntrance(
+              delayMs: 60,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                  border: Border.all(color: AppTheme.border),
+                  boxShadow: AppTheme.cardShadow,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Wrap(
@@ -426,6 +432,7 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                 ],
               ),
             ),
+            ),
           ],
         );
       },
@@ -545,13 +552,20 @@ class _DesktopTableView extends StatelessWidget {
               cells: [
                 DataCell(
                   InkWell(
+                    borderRadius: BorderRadius.circular(6),
                     onTap: () => onView(vehicle),
-                    child: Text(
-                      vehicle.vehicleNumber,
-                      style: const TextStyle(
-                        color: AppTheme.starkBlue,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        vehicle.vehicleNumber,
+                        style: AppTheme.monoStyle(
+                          color: AppTheme.starkBlue,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                        ),
                       ),
                     ),
                   ),
@@ -733,35 +747,30 @@ class _MobileCardListView extends StatelessWidget {
     return Column(
       children: [
         for (final vehicle in vehicles)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppTheme.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => onView(vehicle),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: InteractiveHoverCard(
+              padding: const EdgeInsets.all(14),
+              borderRadius: 10,
+              onTap: () => onView(vehicle),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
                         child: Text(
                           vehicle.vehicleNumber,
-                          style: const TextStyle(
+                          style: AppTheme.monoStyle(
                             color: AppTheme.starkBlue,
                             fontWeight: FontWeight.w700,
-                            fontSize: 14,
+                            fontSize: 13.5,
                           ),
                         ),
                       ),
-                    ),
-                    VehicleStatusBadge(status: vehicle.status),
-                  ],
-                ),
+                      VehicleStatusBadge(status: vehicle.status),
+                    ],
+                  ),
                 const SizedBox(height: 8),
                 Text(
                   '${vehicle.brand} ${vehicle.model} • ${vehicle.type}',
@@ -852,6 +861,7 @@ class _MobileCardListView extends StatelessWidget {
                 ),
               ],
             ),
+          ),
           ),
       ],
     );

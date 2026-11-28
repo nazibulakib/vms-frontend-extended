@@ -7,6 +7,7 @@ import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/core/utils/web_file_helper.dart';
 import 'package:vms_frontend/features/vehicles/data/vehicle_repository.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
 class PendingVehicleDocument {
@@ -133,44 +134,21 @@ class VehicleDocumentsCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.description_outlined,
-                    size: 18,
-                    color: AppTheme.starkBlue,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Vehicle Documents (${docList.documents.length})',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.ink,
-                    ),
-                  ),
-                ],
-              ),
-              FilledButton.icon(
-                onPressed: isBusy ? null : onUpload,
-                icon: const Icon(Icons.upload_file_rounded, size: 16),
-                label: const Text('Upload Document'),
-              ),
-            ],
+          SectionCardHeader(
+            icon: Icons.description_outlined,
+            title: 'Vehicle Documents (${docList.documents.length})',
+            trailing: FilledButton.icon(
+              onPressed: isBusy ? null : onUpload,
+              icon: const Icon(Icons.upload_file_rounded, size: 16),
+              label: const Text('Upload Document'),
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(

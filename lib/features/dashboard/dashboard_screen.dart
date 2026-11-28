@@ -4,6 +4,7 @@ import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/features/dashboard/dashboard_summary.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
+import 'package:vms_frontend/shared/widgets/modern_motion.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -60,164 +61,188 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return ListView(
       padding: EdgeInsets.all(padding),
       children: [
-        _DashboardHeader(
-          onRefresh: _handleRefresh,
-          isRefreshing: _isRefreshing,
-          onCreateVehicle: widget.onCreateVehicle,
-          onCreateDriver: widget.onCreateDriver,
+        AnimatedEntrance(
+          delayMs: 0,
+          child: _DashboardHeader(
+            onRefresh: _handleRefresh,
+            isRefreshing: _isRefreshing,
+            onCreateVehicle: widget.onCreateVehicle,
+            onCreateDriver: widget.onCreateDriver,
+          ),
         ),
         const SizedBox(height: 20),
 
         // Row 1: Fleet Status KPI Cards (clickable -> filtered Vehicle List)
-        _FleetKpiRow(
-          summary: s,
-          operationalRate: operationalRate,
-          onTapStatus: (status) => widget.onNavigateToVehicles(status: status),
-          onTapAll: () => widget.onNavigateToVehicles(),
+        AnimatedEntrance(
+          delayMs: 50,
+          child: _FleetKpiRow(
+            summary: s,
+            operationalRate: operationalRate,
+            onTapStatus: (status) => widget.onNavigateToVehicles(status: status),
+            onTapAll: () => widget.onNavigateToVehicles(),
+          ),
         ),
         const SizedBox(height: 16),
 
         // Row 2: Compliance, Drivers & Maintenance KPIs
-        _ComplianceAndMaintenanceRow(
-          summary: s,
-          onTapExpired: () => widget.onNavigateToVehicles(
-            expiryStatus: VehicleExpiryStatus.expired,
-          ),
-          onTapExpiringSoon: () => widget.onNavigateToVehicles(
-            expiryStatus: VehicleExpiryStatus.expiringSoon,
-          ),
-          onTapDrivers: widget.onNavigateToDrivers,
-          onTapMaintenanceVehicles: () => widget.onNavigateToVehicles(
-            status: VehicleStatus.maintenance,
+        AnimatedEntrance(
+          delayMs: 100,
+          child: _ComplianceAndMaintenanceRow(
+            summary: s,
+            onTapExpired: () => widget.onNavigateToVehicles(
+              expiryStatus: VehicleExpiryStatus.expired,
+            ),
+            onTapExpiringSoon: () => widget.onNavigateToVehicles(
+              expiryStatus: VehicleExpiryStatus.expiringSoon,
+            ),
+            onTapDrivers: widget.onNavigateToDrivers,
+            onTapMaintenanceVehicles: () => widget.onNavigateToVehicles(
+              status: VehicleStatus.maintenance,
+            ),
           ),
         ),
         const SizedBox(height: 24),
 
         // Row 3: Status Donut Chart & Vehicle Type Breakdown
-        if (width >= 960)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 5,
-                child: _StatusDistributionCard(
-                  summary: s,
-                  operationalRate: operationalRate,
-                  onTapStatus: (status) =>
-                      widget.onNavigateToVehicles(status: status),
+        AnimatedEntrance(
+          delayMs: 150,
+          child: width >= 960
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: _StatusDistributionCard(
+                        summary: s,
+                        operationalRate: operationalRate,
+                        onTapStatus: (status) =>
+                            widget.onNavigateToVehicles(status: status),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      flex: 6,
+                      child: _VehicleTypeBreakdownCard(
+                        totalCount: s.totalVehicles,
+                        typeEntries: s.vehiclesByType,
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    _StatusDistributionCard(
+                      summary: s,
+                      operationalRate: operationalRate,
+                      onTapStatus: (status) =>
+                          widget.onNavigateToVehicles(status: status),
+                    ),
+                    const SizedBox(height: 20),
+                    _VehicleTypeBreakdownCard(
+                      totalCount: s.totalVehicles,
+                      typeEntries: s.vehiclesByType,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                flex: 6,
-                child: _VehicleTypeBreakdownCard(
-                  totalCount: s.totalVehicles,
-                  typeEntries: s.vehiclesByType,
-                ),
-              ),
-            ],
-          )
-        else ...[
-          _StatusDistributionCard(
-            summary: s,
-            operationalRate: operationalRate,
-            onTapStatus: (status) =>
-                widget.onNavigateToVehicles(status: status),
-          ),
-          const SizedBox(height: 20),
-          _VehicleTypeBreakdownCard(
-            totalCount: s.totalVehicles,
-            typeEntries: s.vehiclesByType,
-          ),
-        ],
+        ),
         const SizedBox(height: 24),
 
         // Row 4: Document Expiry Attention & Recent Maintenance
-        if (width >= 960)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 6,
-                child: _AttentionDocumentsCard(
-                  expiringSoonDays: s.expiringSoonDays,
-                  documents: s.attentionDocuments,
-                  onOpenVehicle: widget.onOpenVehicle,
-                  onViewExpired: () => widget.onNavigateToVehicles(
-                    expiryStatus: VehicleExpiryStatus.expired,
-                  ),
+        AnimatedEntrance(
+          delayMs: 200,
+          child: width >= 960
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: _AttentionDocumentsCard(
+                        expiringSoonDays: s.expiringSoonDays,
+                        documents: s.attentionDocuments,
+                        onOpenVehicle: widget.onOpenVehicle,
+                        onViewExpired: () => widget.onNavigateToVehicles(
+                          expiryStatus: VehicleExpiryStatus.expired,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      flex: 5,
+                      child: _RecentMaintenanceCard(
+                        summary: s,
+                        onOpenVehicle: widget.onOpenVehicle,
+                        onManageMaintenance: widget.onManageMaintenance,
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    _AttentionDocumentsCard(
+                      expiringSoonDays: s.expiringSoonDays,
+                      documents: s.attentionDocuments,
+                      onOpenVehicle: widget.onOpenVehicle,
+                      onViewExpired: () => widget.onNavigateToVehicles(
+                        expiryStatus: VehicleExpiryStatus.expired,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    _RecentMaintenanceCard(
+                      summary: s,
+                      onOpenVehicle: widget.onOpenVehicle,
+                      onManageMaintenance: widget.onManageMaintenance,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                flex: 5,
-                child: _RecentMaintenanceCard(
-                  summary: s,
-                  onOpenVehicle: widget.onOpenVehicle,
-                  onManageMaintenance: widget.onManageMaintenance,
-                ),
-              ),
-            ],
-          )
-        else ...[
-          _AttentionDocumentsCard(
-            expiringSoonDays: s.expiringSoonDays,
-            documents: s.attentionDocuments,
-            onOpenVehicle: widget.onOpenVehicle,
-            onViewExpired: () => widget.onNavigateToVehicles(
-              expiryStatus: VehicleExpiryStatus.expired,
-            ),
-          ),
-          const SizedBox(height: 20),
-          _RecentMaintenanceCard(
-            summary: s,
-            onOpenVehicle: widget.onOpenVehicle,
-            onManageMaintenance: widget.onManageMaintenance,
-          ),
-        ],
+        ),
         const SizedBox(height: 24),
 
         // Row 5: Operating Companies & Quick Actions
-        if (width >= 960)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 6,
-                child: _CompanyAllocationCard(
-                  totalCount: s.totalVehicles,
-                  companies: s.vehiclesByCompany,
+        AnimatedEntrance(
+          delayMs: 250,
+          child: width >= 960
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: _CompanyAllocationCard(
+                        totalCount: s.totalVehicles,
+                        companies: s.vehiclesByCompany,
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      flex: 5,
+                      child: _QuickActionCard(
+                        totalCount: s.totalVehicles,
+                        totalDrivers: s.totalDrivers,
+                        onNavigateToVehicles: () => widget.onNavigateToVehicles(),
+                        onNavigateToDrivers: widget.onNavigateToDrivers,
+                        onCreateVehicle: widget.onCreateVehicle,
+                        onManageMaintenance: widget.onManageMaintenance,
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    _CompanyAllocationCard(
+                      totalCount: s.totalVehicles,
+                      companies: s.vehiclesByCompany,
+                    ),
+                    const SizedBox(height: 20),
+                    _QuickActionCard(
+                      totalCount: s.totalVehicles,
+                      totalDrivers: s.totalDrivers,
+                      onNavigateToVehicles: () => widget.onNavigateToVehicles(),
+                      onNavigateToDrivers: widget.onNavigateToDrivers,
+                      onCreateVehicle: widget.onCreateVehicle,
+                      onManageMaintenance: widget.onManageMaintenance,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                flex: 5,
-                child: _QuickActionCard(
-                  totalCount: s.totalVehicles,
-                  totalDrivers: s.totalDrivers,
-                  onNavigateToVehicles: () => widget.onNavigateToVehicles(),
-                  onNavigateToDrivers: widget.onNavigateToDrivers,
-                  onCreateVehicle: widget.onCreateVehicle,
-                  onManageMaintenance: widget.onManageMaintenance,
-                ),
-              ),
-            ],
-          )
-        else ...[
-          _CompanyAllocationCard(
-            totalCount: s.totalVehicles,
-            companies: s.vehiclesByCompany,
-          ),
-          const SizedBox(height: 20),
-          _QuickActionCard(
-            totalCount: s.totalVehicles,
-            totalDrivers: s.totalDrivers,
-            onNavigateToVehicles: () => widget.onNavigateToVehicles(),
-            onNavigateToDrivers: widget.onNavigateToDrivers,
-            onCreateVehicle: widget.onCreateVehicle,
-            onManageMaintenance: widget.onManageMaintenance,
-          ),
-        ],
+        ),
       ],
     );
   }
@@ -244,20 +269,20 @@ class _DashboardHeader extends StatelessWidget {
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Dashboard',
-              style: TextStyle(
-                fontSize: 22,
+              style: AppTheme.displayStyle(
+                fontSize: 24,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.ink,
-                letterSpacing: -0.3,
+                letterSpacing: -0.4,
               ),
             ),
-            SizedBox(height: 4),
-            Text(
+            const SizedBox(height: 4),
+            const Text(
               'Fleet operations, document compliance, driver assignments, and maintenance telemetry.',
               style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
             ),
@@ -279,7 +304,7 @@ class _DashboardHeader extends StatelessWidget {
               style: IconButton.styleFrom(
                 side: const BorderSide(color: AppTheme.border),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppTheme.controlRadius),
                 ),
               ),
             ),
@@ -323,6 +348,10 @@ class _FleetKpiRow extends StatelessWidget {
             ? (constraints.maxWidth - 12) / 2
             : (constraints.maxWidth - 36) / 4;
 
+        final assignedRatio = summary.totalVehicles == 0
+            ? 0.0
+            : summary.assignedVehicles / summary.totalVehicles;
+
         return Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -330,18 +359,20 @@ class _FleetKpiRow extends StatelessWidget {
             _KpiMetricCard(
               width: cardWidth,
               title: 'Total Fleet',
-              value: '${summary.totalVehicles}',
+              targetValue: summary.totalVehicles.toDouble(),
+              formatter: (v) => '${v.round()}',
               subtitle: '${summary.assignedVehicles} assigned to drivers',
               icon: Icons.directions_car_filled_outlined,
               color: AppTheme.starkBlue,
               bgColor: AppTheme.starkBlueLight,
-              progress: 1.0,
+              progress: assignedRatio,
               onTap: onTapAll,
             ),
             _KpiMetricCard(
               width: cardWidth,
               title: 'Active',
-              value: '${summary.activeVehicles}',
+              targetValue: summary.activeVehicles.toDouble(),
+              formatter: (v) => '${v.round()}',
               subtitle: '${operationalRate.toStringAsFixed(1)}% of fleet',
               icon: Icons.check_circle_outline_rounded,
               color: AppTheme.statusConnectedText,
@@ -354,7 +385,8 @@ class _FleetKpiRow extends StatelessWidget {
             _KpiMetricCard(
               width: cardWidth,
               title: 'In Maintenance',
-              value: '${summary.maintenanceVehicles}',
+              targetValue: summary.maintenanceVehicles.toDouble(),
+              formatter: (v) => '${v.round()}',
               subtitle: 'View maintenance queue',
               icon: Icons.build_circle_outlined,
               color: AppTheme.statusWarningText,
@@ -367,7 +399,8 @@ class _FleetKpiRow extends StatelessWidget {
             _KpiMetricCard(
               width: cardWidth,
               title: 'Inactive',
-              value: '${summary.inactiveVehicles}',
+              targetValue: summary.inactiveVehicles.toDouble(),
+              formatter: (v) => '${v.round()}',
               subtitle: 'Reserve / offline',
               icon: Icons.pause_circle_outline_rounded,
               color: AppTheme.statusDisabledText,
@@ -407,6 +440,17 @@ class _ComplianceAndMaintenanceRow extends StatelessWidget {
             ? (constraints.maxWidth - 12) / 2
             : (constraints.maxWidth - 36) / 4;
 
+        final expiredFleetRatio = summary.totalVehicles == 0
+            ? 0.0
+            : summary.vehiclesWithExpiredDocsCount / summary.totalVehicles;
+        final expiringFleetRatio = summary.totalVehicles == 0
+            ? 0.0
+            : summary.vehiclesWithExpiringSoonDocsCount / summary.totalVehicles;
+        final recentSpendRatio = summary.totalMaintenanceCost <= 0
+            ? 0.0
+            : (summary.maintenanceCostLast30Days / summary.totalMaintenanceCost)
+                  .clamp(0.0, 1.0);
+
         return Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -414,31 +458,34 @@ class _ComplianceAndMaintenanceRow extends StatelessWidget {
             _KpiMetricCard(
               width: cardWidth,
               title: 'Expired Docs',
-              value: '${summary.expiredDocumentsCount}',
+              targetValue: summary.expiredDocumentsCount.toDouble(),
+              formatter: (v) => '${v.round()}',
               subtitle:
                   '${summary.vehiclesWithExpiredDocsCount} vehicle(s) affected',
               icon: Icons.warning_amber_rounded,
               color: AppTheme.statusDisconnectedText,
               bgColor: AppTheme.statusDisconnectedBg,
-              progress: summary.expiredDocumentsCount > 0 ? 1.0 : 0.0,
+              progress: expiredFleetRatio,
               onTap: onTapExpired,
             ),
             _KpiMetricCard(
               width: cardWidth,
               title: 'Expiring ≤${summary.expiringSoonDays}d',
-              value: '${summary.expiringSoonDocumentsCount}',
+              targetValue: summary.expiringSoonDocumentsCount.toDouble(),
+              formatter: (v) => '${v.round()}',
               subtitle:
                   '${summary.vehiclesWithExpiringSoonDocsCount} vehicle(s) due soon',
               icon: Icons.schedule_rounded,
               color: AppTheme.statusWarningText,
               bgColor: AppTheme.statusWarningBg,
-              progress: summary.expiringSoonDocumentsCount > 0 ? 1.0 : 0.0,
+              progress: expiringFleetRatio,
               onTap: onTapExpiringSoon,
             ),
             _KpiMetricCard(
               width: cardWidth,
               title: 'Drivers',
-              value: '${summary.totalDrivers}',
+              targetValue: summary.totalDrivers.toDouble(),
+              formatter: (v) => '${v.round()}',
               subtitle:
                   '${summary.activeDrivers} active • ${summary.assignedDrivers} assigned',
               icon: Icons.badge_outlined,
@@ -452,13 +499,14 @@ class _ComplianceAndMaintenanceRow extends StatelessWidget {
             _KpiMetricCard(
               width: cardWidth,
               title: 'Maintenance Spend',
-              value: Formatters.currency(summary.totalMaintenanceCost),
+              targetValue: summary.totalMaintenanceCost,
+              formatter: Formatters.currency,
               subtitle:
                   '${summary.totalMaintenanceRecords} total • ${Formatters.currency(summary.maintenanceCostLast30Days)} (30d)',
               icon: Icons.payments_outlined,
               color: AppTheme.starkNavy,
               bgColor: AppTheme.starkBlueLight,
-              progress: 1.0,
+              progress: recentSpendRatio,
               onTap: onTapMaintenanceVehicles,
             ),
           ],
@@ -472,7 +520,8 @@ class _KpiMetricCard extends StatelessWidget {
   const _KpiMetricCard({
     required this.width,
     required this.title,
-    required this.value,
+    required this.targetValue,
+    required this.formatter,
     required this.subtitle,
     required this.icon,
     required this.color,
@@ -483,7 +532,8 @@ class _KpiMetricCard extends StatelessWidget {
 
   final double width;
   final String title;
-  final String value;
+  final double targetValue;
+  final String Function(double value) formatter;
   final String subtitle;
   final IconData icon;
   final Color color;
@@ -493,83 +543,67 @@ class _KpiMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: width,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.border),
-            boxShadow: AppTheme.cardShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return InteractiveHoverCard(
+      width: width,
+      padding: const EdgeInsets.all(16),
+      hoverBorderColor: color.withValues(alpha: 0.4),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        color: AppTheme.mutedInk,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppTheme.mutedInk,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: bgColor,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(icon, color: color, size: 17),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
-                  letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: progress.clamp(0.0, 1.0),
-                  backgroundColor: AppTheme.border,
-                  valueColor: AlwaysStoppedAnimation<Color>(color),
-                  minHeight: 4,
-                ),
+                child: Icon(icon, color: color, size: 17),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          AnimatedMetricValue(
+            target: targetValue,
+            formatter: formatter,
+            style: AppTheme.displayStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          AnimatedProgressFill(
+            progress: progress,
+            color: color,
+            minHeight: 5,
+          ),
+        ],
       ),
     );
   }
@@ -592,101 +626,96 @@ class _StatusDistributionCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.pie_chart_outline_rounded,
-                size: 18,
-                color: AppTheme.starkBlue,
-              ),
-              SizedBox(width: 8),
-              Text(
-                'Status Distribution',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
-                ),
-              ),
-            ],
+          const SectionCardHeader(
+            icon: Icons.pie_chart_outline_rounded,
+            title: 'Status Distribution',
           ),
           const SizedBox(height: 20),
-          Row(
-            children: [
-              SizedBox(
-                width: 130,
-                height: 130,
-                child: CustomPaint(
-                  painter: _StatusDonutPainter(
-                    total: summary.totalVehicles,
-                    active: summary.activeVehicles,
-                    maintenance: summary.maintenanceVehicles,
-                    inactive: summary.inactiveVehicles,
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${operationalRate.toStringAsFixed(0)}%',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.ink,
-                          ),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOutCubic,
+            builder: (context, progress, _) {
+              final animatedPct = operationalRate * progress;
+              return Row(
+                children: [
+                  SizedBox(
+                    width: 136,
+                    height: 136,
+                    child: CustomPaint(
+                      painter: _StatusDonutPainter(
+                        total: summary.totalVehicles,
+                        active: summary.activeVehicles,
+                        maintenance: summary.maintenanceVehicles,
+                        inactive: summary.inactiveVehicles,
+                        sweepFraction: progress,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${animatedPct.toStringAsFixed(0)}%',
+                              style: AppTheme.displayStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                            const Text(
+                              'Ready',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.mutedInk,
+                              ),
+                            ),
+                          ],
                         ),
-                        const Text(
-                          'Ready',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.mutedInk,
-                          ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _StatusLegendItem(
+                          label: 'Active',
+                          count: summary.activeVehicles,
+                          total: summary.totalVehicles,
+                          color: AppTheme.statusConnectedText,
+                          onTap: () => onTapStatus(VehicleStatus.active),
+                        ),
+                        const SizedBox(height: 10),
+                        _StatusLegendItem(
+                          label: 'Maintenance',
+                          count: summary.maintenanceVehicles,
+                          total: summary.totalVehicles,
+                          color: AppTheme.statusWarningText,
+                          onTap: () => onTapStatus(VehicleStatus.maintenance),
+                        ),
+                        const SizedBox(height: 10),
+                        _StatusLegendItem(
+                          label: 'Inactive',
+                          count: summary.inactiveVehicles,
+                          total: summary.totalVehicles,
+                          color: AppTheme.statusDisabledText,
+                          onTap: () => onTapStatus(VehicleStatus.inactive),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 24),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _StatusLegendItem(
-                      label: 'Active',
-                      count: summary.activeVehicles,
-                      total: summary.totalVehicles,
-                      color: AppTheme.statusConnectedText,
-                      onTap: () => onTapStatus(VehicleStatus.active),
-                    ),
-                    const SizedBox(height: 10),
-                    _StatusLegendItem(
-                      label: 'Maintenance',
-                      count: summary.maintenanceVehicles,
-                      total: summary.totalVehicles,
-                      color: AppTheme.statusWarningText,
-                      onTap: () => onTapStatus(VehicleStatus.maintenance),
-                    ),
-                    const SizedBox(height: 10),
-                    _StatusLegendItem(
-                      label: 'Inactive',
-                      count: summary.inactiveVehicles,
-                      total: summary.totalVehicles,
-                      color: AppTheme.statusDisabledText,
-                      onTap: () => onTapStatus(VehicleStatus.inactive),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -712,38 +741,43 @@ class _StatusLegendItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pct = total == 0 ? 0.0 : (count / total) * 100;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        child: Row(
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.ink,
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        hoverColor: AppTheme.surfaceAlt,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.ink,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              '$count (${pct.toStringAsFixed(0)}%)',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.mutedInk,
+              Text(
+                '$count (${pct.toStringAsFixed(0)}%)',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.mutedInk,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -756,18 +790,20 @@ class _StatusDonutPainter extends CustomPainter {
     required this.active,
     required this.maintenance,
     required this.inactive,
+    required this.sweepFraction,
   });
 
   final int total;
   final int active;
   final int maintenance;
   final int inactive;
+  final double sweepFraction;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (size.width - 24) / 2;
-    const strokeWidth = 12.0;
+    const strokeWidth = 13.0;
 
     final bgPaint = Paint()
       ..color = AppTheme.border
@@ -775,12 +811,12 @@ class _StatusDonutPainter extends CustomPainter {
       ..strokeWidth = strokeWidth;
     canvas.drawCircle(center, radius, bgPaint);
 
-    if (total == 0) return;
+    if (total == 0 || sweepFraction <= 0) return;
 
     double startAngle = -1.5707963;
     void drawSegment(int count, Color color) {
       if (count <= 0) return;
-      final sweepAngle = (count / total) * 6.2831853;
+      final sweepAngle = (count / total) * 6.2831853 * sweepFraction;
       final paint = Paint()
         ..color = color
         ..style = PaintingStyle.stroke
@@ -806,7 +842,8 @@ class _StatusDonutPainter extends CustomPainter {
       old.total != total ||
       old.active != active ||
       old.maintenance != maintenance ||
-      old.inactive != inactive;
+      old.inactive != inactive ||
+      old.sweepFraction != sweepFraction;
 }
 
 class _VehicleTypeBreakdownCard extends StatelessWidget {
@@ -841,30 +878,16 @@ class _VehicleTypeBreakdownCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(
-                Icons.category_outlined,
-                size: 18,
-                color: AppTheme.starkBlue,
-              ),
-              SizedBox(width: 8),
-              Text(
-                'Fleet by Vehicle Type',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
-                ),
-              ),
-            ],
+          const SectionCardHeader(
+            icon: Icons.category_outlined,
+            title: 'Fleet by Vehicle Type',
           ),
           const SizedBox(height: 16),
           if (typeEntries.isEmpty)
@@ -881,7 +904,7 @@ class _VehicleTypeBreakdownCard extends StatelessWidget {
             ...typeEntries.take(5).map((entry) {
               final pct = totalCount == 0 ? 0.0 : entry.count / totalCount;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -897,7 +920,7 @@ class _VehicleTypeBreakdownCard extends StatelessWidget {
                           child: Text(
                             entry.label,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.ink,
                             ),
@@ -913,17 +936,11 @@ class _VehicleTypeBreakdownCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: pct.clamp(0.0, 1.0),
-                        backgroundColor: AppTheme.border,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppTheme.starkBlue,
-                        ),
-                        minHeight: 5,
-                      ),
+                    const SizedBox(height: 7),
+                    AnimatedProgressFill(
+                      progress: pct,
+                      color: AppTheme.starkBlue,
+                      minHeight: 6,
                     ),
                   ],
                 ),
@@ -954,36 +971,22 @@ class _AttentionDocumentsCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.assignment_late_outlined,
-                size: 18,
-                color: AppTheme.statusWarningText,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Document Expiry Watchlist (≤${expiringSoonDays}d)',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: onViewExpired,
-                child: const Text('Filter list'),
-              ),
-            ],
+          SectionCardHeader(
+            icon: Icons.assignment_late_outlined,
+            iconColor: AppTheme.statusWarningText,
+            iconBgColor: AppTheme.statusWarningBg,
+            title: 'Document Expiry Watchlist (≤${expiringSoonDays}d)',
+            trailing: TextButton(
+              onPressed: onViewExpired,
+              child: const Text('Filter list'),
+            ),
           ),
           const SizedBox(height: 10),
           if (documents.isEmpty)
@@ -1000,23 +1003,45 @@ class _AttentionDocumentsCard extends StatelessWidget {
             ...documents.map((doc) {
               return Material(
                 color: Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
                 child: ListTile(
-                  contentPadding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  hoverColor: AppTheme.surfaceAlt,
                   dense: true,
                   onTap: () => onOpenVehicle(doc.vehicleId),
-                  title: Text(
-                    '${doc.vehicleNumber} • ${doc.documentType.label}',
-                    style: const TextStyle(
-                      color: AppTheme.ink,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                  title: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: doc.vehicleNumber,
+                          style: AppTheme.monoStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.starkBlue,
+                          ),
+                        ),
+                        TextSpan(
+                          text: ' • ${doc.documentType.label}',
+                          style: const TextStyle(
+                            color: AppTheme.ink,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   subtitle: Text(
                     '${doc.originalFilename} • Expires ${Formatters.displayDate(doc.expiryDate)}',
                     style: const TextStyle(
                       color: AppTheme.mutedInk,
-                      fontSize: 11,
+                      fontSize: 11.5,
                     ),
                   ),
                   trailing: DocumentExpiryBadge(
@@ -1049,48 +1074,37 @@ class _RecentMaintenanceCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.history_rounded,
-                size: 18,
-                color: AppTheme.starkBlue,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Recent Maintenance',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
+          SectionCardHeader(
+            icon: Icons.history_rounded,
+            title: 'Recent Maintenance',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${summary.maintenanceCountLast30Days} in 30d',
+                  style: const TextStyle(
+                    color: AppTheme.mutedInk,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              Text(
-                '${summary.maintenanceCountLast30Days} in 30d',
-                style: const TextStyle(
-                  color: AppTheme.mutedInk,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (onManageMaintenance != null) ...[
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  onPressed: onManageMaintenance,
-                  icon: const Icon(Icons.build_outlined, size: 14),
-                  label: const Text('Log / Edit'),
-                ),
+                if (onManageMaintenance != null) ...[
+                  const SizedBox(width: 6),
+                  TextButton.icon(
+                    onPressed: onManageMaintenance,
+                    icon: const Icon(Icons.build_outlined, size: 14),
+                    label: const Text('Log / Edit'),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
           const SizedBox(height: 10),
           if (summary.recentMaintenance.isEmpty)
@@ -1107,31 +1121,53 @@ class _RecentMaintenanceCard extends StatelessWidget {
             ...summary.recentMaintenance.map((rec) {
               return Material(
                 color: Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
                 child: ListTile(
-                  contentPadding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  hoverColor: AppTheme.surfaceAlt,
                   dense: true,
                   onTap: () => onOpenVehicle(rec.vehicleId),
-                  title: Text(
-                    '${rec.vehicleNumber} • ${rec.maintenanceType}',
-                    style: const TextStyle(
-                      color: AppTheme.ink,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                  title: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: rec.vehicleNumber,
+                          style: AppTheme.monoStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.starkBlue,
+                          ),
+                        ),
+                        TextSpan(
+                          text: ' • ${rec.maintenanceType}',
+                          style: const TextStyle(
+                            color: AppTheme.ink,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   subtitle: Text(
                     '${Formatters.displayDate(rec.serviceDate)} • ${rec.vendor}',
                     style: const TextStyle(
                       color: AppTheme.mutedInk,
-                      fontSize: 11,
+                      fontSize: 11.5,
                     ),
                   ),
                   trailing: Text(
                     Formatters.currency(rec.cost),
-                    style: const TextStyle(
+                    style: AppTheme.displayStyle(
                       color: AppTheme.ink,
                       fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -1158,26 +1194,16 @@ class _CompanyAllocationCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.business_rounded, size: 18, color: AppTheme.starkBlue),
-              SizedBox(width: 8),
-              Text(
-                'Operating Companies',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
-                ),
-              ),
-            ],
+          const SectionCardHeader(
+            icon: Icons.business_rounded,
+            title: 'Operating Companies',
           ),
           const SizedBox(height: 16),
           if (companies.isEmpty)
@@ -1194,54 +1220,65 @@ class _CompanyAllocationCard extends StatelessWidget {
             ...companies.take(4).map((entry) {
               final pct = totalCount == 0 ? 0.0 : entry.count / totalCount;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: AppTheme.starkBlueLight,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.apartment_rounded,
-                          size: 15,
-                          color: AppTheme.starkBlue,
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: AppTheme.starkBlueLight,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.apartment_rounded,
+                              size: 15,
+                              color: AppTheme.starkBlue,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            entry.label,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.ink,
-                            ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                entry.label,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.ink,
+                                ),
+                              ),
+                              Text(
+                                '${entry.count} vehicles allocated',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppTheme.mutedInk,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '${entry.count} vehicles allocated',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppTheme.mutedInk,
-                            ),
+                        ),
+                        Text(
+                          '${(pct * 100).toStringAsFixed(0)}%',
+                          style: AppTheme.displayStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.ink,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${(pct * 100).toStringAsFixed(0)}%',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
-                      ),
+                    const SizedBox(height: 7),
+                    AnimatedProgressFill(
+                      progress: pct,
+                      color: AppTheme.starkNavy,
+                      minHeight: 4,
                     ),
                   ],
                 ),
@@ -1276,26 +1313,16 @@ class _QuickActionCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(color: AppTheme.border),
         boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.flash_on_rounded, size: 18, color: AppTheme.starkBlue),
-              SizedBox(width: 8),
-              Text(
-                'Quick Actions',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
-                ),
-              ),
-            ],
+          const SectionCardHeader(
+            icon: Icons.flash_on_rounded,
+            title: 'Quick Actions',
           ),
           const SizedBox(height: 12),
           const Text(

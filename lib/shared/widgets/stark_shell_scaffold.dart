@@ -39,7 +39,7 @@ class StarkShellScaffold extends StatelessWidget {
                   : null,
               title: Text(
                 headerTitle,
-                style: const TextStyle(
+                style: AppTheme.displayStyle(
                   color: AppTheme.ink,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -82,10 +82,17 @@ class StarkShellScaffold extends StatelessWidget {
       body: Row(
         children: [
           if (isDesktop)
-            SizedBox(
-              width: 220,
+            Container(
+              width: 224,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppTheme.starkNavy, AppTheme.starkNavyDark],
+                ),
+              ),
               child: Material(
-                color: AppTheme.starkNavy,
+                color: Colors.transparent,
                 child: SafeArea(
                   child: _SidebarContent(
                     selectedTabIndex: selectedTabIndex,
@@ -124,7 +131,7 @@ class _TopHeaderBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 56,
+      height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -132,16 +139,48 @@ class _TopHeaderBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(
-            currentTabTitle,
-            style: const TextStyle(
-              color: AppTheme.ink,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            child: Text(
+              currentTabTitle,
+              key: ValueKey(currentTabTitle),
+              style: AppTheme.displayStyle(
+                color: AppTheme.ink,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const Spacer(),
-          if (onSignOut != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppTheme.starkBlueLight.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.verified_user_outlined,
+                  size: 13,
+                  color: AppTheme.starkBlueDark,
+                ),
+                SizedBox(width: 5),
+                Text(
+                  'Fleet Operations',
+                  style: TextStyle(
+                    color: AppTheme.starkBlueDark,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onSignOut != null) ...[
+            const SizedBox(width: 12),
             PopupMenuButton<String>(
               tooltip: 'Account',
               onSelected: (value) {
@@ -164,7 +203,7 @@ class _TopHeaderBar extends StatelessWidget {
                 ),
               ],
               child: const CircleAvatar(
-                radius: 16,
+                radius: 17,
                 backgroundColor: AppTheme.starkBlueLight,
                 child: Icon(
                   Icons.person_rounded,
@@ -172,10 +211,11 @@ class _TopHeaderBar extends StatelessWidget {
                   color: AppTheme.starkBlue,
                 ),
               ),
-            )
-          else
+            ),
+          ] else ...[
+            const SizedBox(width: 12),
             const CircleAvatar(
-              radius: 16,
+              radius: 17,
               backgroundColor: AppTheme.starkBlueLight,
               child: Icon(
                 Icons.person_rounded,
@@ -183,6 +223,7 @@ class _TopHeaderBar extends StatelessWidget {
                 color: AppTheme.starkBlue,
               ),
             ),
+          ],
         ],
       ),
     );
@@ -212,71 +253,81 @@ class _SidebarContent extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             onTap: () => onTabSelected(0),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppTheme.starkNavy,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.starkBlueLight.withValues(alpha: 0.35),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppTheme.starkNavy,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.starkBlueLight.withValues(alpha: 0.35),
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x330052CC),
+                          blurRadius: 10,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
                     ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(7),
-                    child: Image.asset(
-                      'assets/images/stark_logo.jpg',
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const Center(
-                            child: Text(
-                              'S',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                              ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Image.asset(
+                        'assets/images/stark_logo.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Center(
+                          child: Text(
+                            'S',
+                            style: AppTheme.displayStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'STARK',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5,
-                        height: 1.1,
+                  const SizedBox(width: 11),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'STARK',
+                        style: AppTheme.displayStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.8,
+                          height: 1.1,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'VMS',
-                      style: TextStyle(
-                        color: AppTheme.sidebarMuted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
+                      const Text(
+                        'VMS PORTAL',
+                        style: TextStyle(
+                          color: AppTheme.sidebarMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
         _SidebarNavItem(
           icon: Icons.dashboard_outlined,
+          activeIcon: Icons.dashboard_rounded,
           label: 'Dashboard',
           isSelected: selectedTabIndex == 0,
           onTap: () => onTabSelected(0),
@@ -284,6 +335,7 @@ class _SidebarContent extends StatelessWidget {
         const SizedBox(height: 6),
         _SidebarNavItem(
           icon: Icons.directions_car_outlined,
+          activeIcon: Icons.directions_car_rounded,
           label: 'Vehicles',
           isSelected: selectedTabIndex == 1,
           onTap: () => onTabSelected(1),
@@ -291,6 +343,7 @@ class _SidebarContent extends StatelessWidget {
         const SizedBox(height: 6),
         _SidebarNavItem(
           icon: Icons.badge_outlined,
+          activeIcon: Icons.badge_rounded,
           label: 'Drivers',
           isSelected: selectedTabIndex == 2,
           onTap: () => onTabSelected(2),
@@ -316,8 +369,9 @@ class _SidebarContent extends StatelessWidget {
                   ),
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(8),
                 ),
+                hoverColor: Colors.white.withValues(alpha: 0.08),
                 onTap: onBack,
               ),
             ),
@@ -342,8 +396,9 @@ class _SidebarContent extends StatelessWidget {
                   ),
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(8),
                 ),
+                hoverColor: Colors.white.withValues(alpha: 0.08),
                 onTap: onSignOut,
               ),
             ),
@@ -353,46 +408,106 @@ class _SidebarContent extends StatelessWidget {
   }
 }
 
-class _SidebarNavItem extends StatelessWidget {
+class _SidebarNavItem extends StatefulWidget {
   const _SidebarNavItem({
     required this.icon,
+    required this.activeIcon,
     required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
   final IconData icon;
+  final IconData activeIcon;
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
+  State<_SidebarNavItem> createState() => _SidebarNavItemState();
+}
+
+class _SidebarNavItemState extends State<_SidebarNavItem> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      child: Material(
-        color: isSelected ? AppTheme.starkBlue : Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
-        child: ListTile(
-          dense: true,
-          leading: Icon(
-            icon,
-            color: isSelected ? Colors.white : AppTheme.sidebarMuted,
-            size: 20,
+    final bgColor = widget.isSelected
+        ? AppTheme.starkBlue
+        : _hovered
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.transparent;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: widget.isSelected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x380052CC),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ]
+                : null,
           ),
-          title: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.white : AppTheme.sidebarMuted,
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    width: 3,
+                    height: widget.isSelected ? 18 : 0,
+                    margin: const EdgeInsets.only(right: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.starkBlueLight,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Icon(
+                    widget.isSelected ? widget.activeIcon : widget.icon,
+                    color: widget.isSelected
+                        ? Colors.white
+                        : _hovered
+                        ? Colors.white.withValues(alpha: 0.92)
+                        : AppTheme.sidebarMuted,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Text(
+                      widget.label,
+                      style: TextStyle(
+                        color: widget.isSelected
+                            ? Colors.white
+                            : _hovered
+                            ? Colors.white.withValues(alpha: 0.95)
+                            : AppTheme.sidebarMuted,
+                        fontSize: 13,
+                        fontWeight: widget.isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-          hoverColor: isSelected
-              ? AppTheme.starkBlue
-              : Colors.white.withValues(alpha: 0.08),
-          onTap: onTap,
         ),
       ),
     );
