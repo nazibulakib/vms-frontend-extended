@@ -1,7 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:vms_frontend/core/theme/app_theme.dart';
+import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/features/vehicles/data/vehicle_api_exception.dart';
+import 'package:vms_frontend/features/vehicles/data/vehicle_repository.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
+import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
+import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section.dart';
+import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
+import 'package:vms_frontend/shared/widgets/error_view.dart';
+import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
 import 'package:vms_frontend/shared/widgets/server_request_progress.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 
@@ -9,14 +18,18 @@ class VehicleFormScreen extends StatefulWidget {
   const VehicleFormScreen({
     super.key,
     this.vehicle,
+    this.vehicleRepository,
     required this.onSave,
+    this.onDocumentsChanged,
     this.onNavigateToDashboard,
     this.onNavigateToVehicles,
     this.onNavigateToDrivers,
   });
 
   final Vehicle? vehicle;
+  final VehicleRepository? vehicleRepository;
   final Future<Vehicle> Function(Vehicle vehicle) onSave;
+  final VoidCallback? onDocumentsChanged;
   final VoidCallback? onNavigateToDashboard;
   final VoidCallback? onNavigateToVehicles;
   final VoidCallback? onNavigateToDrivers;
@@ -37,7 +50,16 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
   String? _saveError;
   bool _saveTimedOut = false;
 
+  Vehicle? _createdVehicle;
+  final List<PendingVehicleDocument> _pendingDocuments = [];
+
+  VehicleDocumentList? _docList;
+  bool _isDocsLoading = false;
+  String? _docsError;
+  bool _isDocMutating = false;
+
   bool get _isEditing => widget.vehicle != null;
+  Vehicle? get _effectiveVehicle => widget.vehicle ?? _createdVehicle;
 
   @override
   void initState() {
@@ -53,6 +75,10 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     _status = vehicle != null
         ? VehicleStatusInfo.fromApi(vehicle.status)
         : VehicleStatus.active;
+
+    if (vehicle != null && widget.vehicleRepository != null) {
+      unawaited(_loadDocuments(vehicle.id));
+    }
   }
 
   @override
@@ -65,6 +91,31 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     super.dispose();
   }
 
+  Future<void> _loadDocuments(String vehicleId) async {
+    final repo = widget.vehicleRepository;
+    if (repo == null) return;
+    setState(() {
+      _isDocsLoading = true;
+      _docsError = null;
+    });
+    try {
+      final list = await repo.listDocuments(vehicleId);
+      if (!mounted) return;
+      setState(() {
+        _docList = list;
+        _isDocsLoading = false;
+        _isDocMutating = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _docsError = error.toString();
+        _isDocsLoading = false;
+        _isDocMutating = false;
+      });
+    }
+  }
+
   String? _required(String? value, String label) {
     if (value == null || value.trim().isEmpty) return 'Enter the $label.';
     return null;
@@ -72,7 +123,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final original = widget.vehicle;
+    final original = _effectiveVehicle;
     final draft = Vehicle(
       id: original?.id ?? '',
       vehicleNumber: _numberController.text.trim().toUpperCase(),
@@ -88,17 +139,132 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
       _saveTimedOut = false;
     });
     try {
-      final saved = await widget.onSave(draft);
+      final saved = _createdVehicle ?? await widget.onSave(draft);
+      if (!mounted) return;
+      _createdVehicle = saved;
+
+      final repo = widget.vehicleRepository;
+      if (repo != null && _pendingDocuments.isNotEmpty) {
+        final queue = List<PendingVehicleDocument>.from(_pendingDocuments);
+        for (final doc in queue) {
+          await repo.uploadDocument(
+            saved.id,
+            bytes: doc.bytes,
+            filename: doc.filename,
+            contentType: doc.contentType,
+            documentType: doc.documentType,
+            expiryDate: doc.expiryDate,
+            notes: doc.notes,
+          );
+          _pendingDocuments.remove(doc);
+        }
+        widget.onDocumentsChanged?.call();
+      }
+
       if (mounted) Navigator.of(context).pop(saved);
     } catch (error) {
       if (mounted) {
+        final savedAlready = _createdVehicle != null && widget.vehicle == null;
         setState(() {
           _isSaving = false;
-          _saveError = error.toString();
+          _saveError = savedAlready
+              ? 'Vehicle was registered, but a document upload failed: $error'
+              : error.toString();
           _saveTimedOut = error is VehicleApiException && error.timedOut;
         });
       }
     }
+  }
+
+  Future<void> _addOrEditPendingDocument([int? index]) async {
+    final existing = index != null ? _pendingDocuments[index] : null;
+    final result = await showPendingDocumentDialog(
+      context,
+      existingPending: existing,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (index != null) {
+        _pendingDocuments[index] = result;
+      } else {
+        _pendingDocuments.add(result);
+      }
+    });
+  }
+
+  Future<void> _openExistingDocumentDialog([VehicleDocument? existing]) async {
+    final vehicle = _effectiveVehicle;
+    final repo = widget.vehicleRepository;
+    if (vehicle == null || repo == null) return;
+    final saved = await showExistingDocumentDialog(
+      context,
+      vehicleId: vehicle.id,
+      vehicleRepository: repo,
+      existingDocument: existing,
+    );
+    if (saved == true && mounted) {
+      await _loadDocuments(vehicle.id);
+      widget.onDocumentsChanged?.call();
+      _showSnack(existing == null ? 'Document uploaded.' : 'Document updated.');
+    }
+  }
+
+  Future<void> _viewOrDownloadExisting(
+    VehicleDocument doc, {
+    required bool forceDownload,
+  }) async {
+    final vehicle = _effectiveVehicle;
+    final repo = widget.vehicleRepository;
+    if (vehicle == null || repo == null) return;
+    setState(() => _isDocMutating = true);
+    try {
+      await viewOrDownloadVehicleDocument(
+        context,
+        vehicleRepository: repo,
+        vehicleId: vehicle.id,
+        document: doc,
+        forceDownload: forceDownload,
+      );
+      if (!mounted) return;
+      setState(() => _isDocMutating = false);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isDocMutating = false);
+      _showSnack(error.toString());
+    }
+  }
+
+  Future<void> _deleteExistingDocument(VehicleDocument doc) async {
+    final vehicle = _effectiveVehicle;
+    final repo = widget.vehicleRepository;
+    if (vehicle == null || repo == null) return;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete document?',
+      message:
+          'Permanently delete ${doc.originalFilename} (${doc.documentType.label})?',
+      confirmLabel: 'Delete document',
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isDocMutating = true);
+    try {
+      await repo.deleteDocument(vehicle.id, doc.id);
+      if (!mounted) return;
+      await _loadDocuments(vehicle.id);
+      widget.onDocumentsChanged?.call();
+      _showSnack('Document deleted.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isDocMutating = false);
+      _showSnack(error.toString());
+    }
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   @override
@@ -124,7 +290,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
             IconButton(
               tooltip: 'Back to vehicle list',
               icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context).pop(_createdVehicle),
             ),
             const SizedBox(width: 4),
             Text(
@@ -276,6 +442,8 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 20),
+        _buildDocumentsSection(),
       ],
     );
 
@@ -284,7 +452,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
       headerTitle: _isEditing ? 'Vehicles / Edit' : 'Vehicles / Register',
       body: formContent,
       backLabel: 'Back to fleet',
-      onBack: () => Navigator.of(context).pop(),
+      onBack: () => Navigator.of(context).pop(_createdVehicle),
       onTabSelected: (index) {
         if (index == 0) {
           Navigator.of(context).pop('nav_dashboard');
@@ -297,6 +465,221 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
           widget.onNavigateToDrivers?.call();
         }
       },
+    );
+  }
+
+  Widget _buildDocumentsSection() {
+    final effectiveVehicle = _effectiveVehicle;
+    if (effectiveVehicle != null && widget.vehicleRepository != null) {
+      if (_isDocsLoading && _docList == null) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppTheme.border),
+            boxShadow: AppTheme.cardShadow,
+          ),
+          child: const LoadingIndicator(message: 'Loading vehicle documents…'),
+        );
+      }
+      if (_docsError != null && _docList == null) {
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppTheme.border),
+            boxShadow: AppTheme.cardShadow,
+          ),
+          child: ErrorView(
+            title: 'Could not load documents',
+            message: _docsError!,
+            onRetry: () => _loadDocuments(effectiveVehicle.id),
+          ),
+        );
+      }
+      if (_docList != null) {
+        return VehicleDocumentsCard(
+          docList: _docList!,
+          isBusy: _isDocMutating || _isSaving,
+          onUpload: () => unawaited(_openExistingDocumentDialog()),
+          onView: (doc) => unawaited(
+            _viewOrDownloadExisting(doc, forceDownload: false),
+          ),
+          onDownload: (doc) => unawaited(
+            _viewOrDownloadExisting(doc, forceDownload: true),
+          ),
+          onEdit: (doc) => unawaited(_openExistingDocumentDialog(doc)),
+          onDelete: (doc) => unawaited(_deleteExistingDocument(doc)),
+        );
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.description_outlined,
+                    size: 18,
+                    color: AppTheme.starkBlue,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Vehicle Documents (${_pendingDocuments.length})',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                ],
+              ),
+              OutlinedButton.icon(
+                onPressed: _isSaving
+                    ? null
+                    : () => unawaited(_addOrEditPendingDocument()),
+                icon: const Icon(Icons.upload_file_rounded, size: 16),
+                label: const Text('Add Document'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Optional: attach registration, tax token, insurance, or fitness documents now. They will upload when you click Save.',
+            style: TextStyle(color: AppTheme.mutedInk, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          const Divider(),
+          if (_pendingDocuments.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Text(
+                  'No documents queued yet.',
+                  style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+                ),
+              ),
+            )
+          else
+            Column(
+              children: [
+                for (var i = 0; i < _pendingDocuments.length; i++)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: AppTheme.border),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: AppTheme.starkBlueLight,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            _pendingDocuments[i].contentType == 'application/pdf'
+                                ? Icons.picture_as_pdf_outlined
+                                : Icons.image_outlined,
+                            size: 18,
+                            color: AppTheme.starkBlue,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _pendingDocuments[i].documentType.label,
+                                style: const TextStyle(
+                                  color: AppTheme.ink,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${_pendingDocuments[i].filename} • ${Formatters.fileSize(_pendingDocuments[i].bytes.length)}',
+                                style: const TextStyle(
+                                  color: AppTheme.mutedInk,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (_pendingDocuments[i].expiryDate != null)
+                                Text(
+                                  'Expiry Date: ${Formatters.displayDate(_pendingDocuments[i].expiryDate)}',
+                                  style: const TextStyle(
+                                    color: AppTheme.ink,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              if (_pendingDocuments[i].notes != null &&
+                                  _pendingDocuments[i].notes!.isNotEmpty)
+                                Text(
+                                  _pendingDocuments[i].notes!,
+                                  style: const TextStyle(
+                                    color: AppTheme.subtleInk,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Edit document',
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: AppTheme.starkBlue,
+                          ),
+                          onPressed: _isSaving
+                              ? null
+                              : () => unawaited(_addOrEditPendingDocument(i)),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove document',
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: AppTheme.statusDisconnectedText,
+                          ),
+                          onPressed: _isSaving
+                              ? null
+                              : () => setState(
+                                  () => _pendingDocuments.removeAt(i),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 

@@ -7,10 +7,13 @@ import 'package:vms_frontend/features/dashboard/dashboard_summary.dart';
 import 'package:vms_frontend/features/drivers/driver.dart';
 import 'package:vms_frontend/features/drivers/driver_form_screen.dart';
 import 'package:vms_frontend/features/drivers/driver_list_screen.dart';
+import 'package:vms_frontend/features/vehicles/maintenance_record.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_form_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_list_screen.dart';
+import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section.dart';
+import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_section.dart';
 
 void main() {
   testWidgets('Login validates required credentials before sending', (
@@ -140,6 +143,8 @@ void main() {
     });
 
     VehicleQuery? lastQuery;
+    Vehicle? assignedVehicle;
+    Vehicle? maintenanceVehicle;
 
     final pageResult = PagedResult<Vehicle>(
       items: const [
@@ -197,6 +202,8 @@ void main() {
             onView: (_) {},
             onEdit: (_) {},
             onDelete: (_) {},
+            onAssignDriver: (v) => assignedVehicle = v,
+            onManageMaintenance: (v) => maintenanceVehicle = v,
           ),
         ),
       ),
@@ -206,17 +213,26 @@ void main() {
     expect(find.text('ABC-101'), findsOneWidget);
     expect(find.text('DEF-202'), findsOneWidget);
     expect(find.text('Rahim Uddin'), findsOneWidget);
+    expect(find.text('Assign driver'), findsOneWidget);
     expect(find.text('1 Expiring'), findsOneWidget);
     expect(find.text('1 Expired'), findsOneWidget);
     expect(find.text('Showing 1–10 of 12 vehicles'), findsOneWidget);
     expect(find.text('Page 1 of 2'), findsOneWidget);
+
+    await tester.tap(find.text('Assign driver'));
+    await tester.pumpAndSettle();
+    expect(assignedVehicle?.id, '2');
+
+    await tester.tap(find.byTooltip('Maintenance log').first);
+    await tester.pumpAndSettle();
+    expect(maintenanceVehicle?.id, '1');
 
     await tester.tap(find.byTooltip('Next page'));
     await tester.pumpAndSettle();
     expect(lastQuery?.page, 1);
   });
 
-  testWidgets('VehicleFormScreen validates inputs and submits canonical status', (
+  testWidgets('VehicleFormScreen validates inputs and shows documents section', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 1000);
@@ -234,6 +250,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Vehicle Documents (0)'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Add Document'), findsOneWidget);
+
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
@@ -242,6 +261,94 @@ void main() {
     expect(find.text('Enter the vehicle type.'), findsOneWidget);
     expect(find.text('Enter the brand.'), findsOneWidget);
     expect(find.text('Enter the model.'), findsOneWidget);
+  });
+
+  testWidgets('VehicleDocumentsCard and VehicleMaintenanceCard expose edit actions', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    VehicleDocument? editedDoc;
+    MaintenanceRecord? editedRecord;
+
+    final doc = VehicleDocument(
+      id: '10',
+      vehicleId: '1',
+      documentType: DocumentType.insurance,
+      originalFilename: 'insurance.pdf',
+      contentType: 'application/pdf',
+      fileSize: 2048,
+      expiryStatus: DocumentExpiryStatus.valid,
+      uploadedAt: DateTime(2026, 11, 1),
+    );
+
+    final record = MaintenanceRecord(
+      id: '20',
+      vehicleId: '1',
+      serviceDate: DateTime(2026, 11, 20),
+      maintenanceType: 'Brake Repair',
+      cost: 12500.0,
+      vendor: 'Stark Garage',
+      createdAt: DateTime(2026, 11, 20),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                VehicleDocumentsCard(
+                  docList: VehicleDocumentList(
+                    vehicleId: '1',
+                    expiringSoonDays: 30,
+                    expiredCount: 0,
+                    expiringSoonCount: 0,
+                    validCount: 1,
+                    noExpiryCount: 0,
+                    documents: [doc],
+                  ),
+                  isBusy: false,
+                  onUpload: () {},
+                  onView: (_) {},
+                  onDownload: (_) {},
+                  onEdit: (d) => editedDoc = d,
+                  onDelete: (_) {},
+                ),
+                VehicleMaintenanceCard(
+                  history: MaintenanceHistory(
+                    vehicleId: '1',
+                    totalRecords: 1,
+                    totalCost: 12500.0,
+                    latestServiceDate: DateTime(2026, 11, 20),
+                    records: [record],
+                  ),
+                  isBusy: false,
+                  onAdd: () {},
+                  onEdit: (r) => editedRecord = r,
+                  onDelete: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Edit document'));
+    await tester.pumpAndSettle();
+    expect(editedDoc?.id, '10');
+
+    await tester.tap(find.byTooltip('Edit record'));
+    await tester.pumpAndSettle();
+    expect(editedRecord?.id, '20');
   });
 
   testWidgets('DriverListScreen and DriverFormScreen render and validate', (

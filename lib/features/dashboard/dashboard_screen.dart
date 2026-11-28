@@ -16,6 +16,7 @@ class DashboardScreen extends StatefulWidget {
     required this.onCreateVehicle,
     required this.onCreateDriver,
     required this.onRefresh,
+    this.onManageMaintenance,
   });
 
   final DashboardSummary summary;
@@ -29,6 +30,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback onCreateVehicle;
   final VoidCallback onCreateDriver;
   final Future<void> Function() onRefresh;
+  final VoidCallback? onManageMaintenance;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -152,6 +154,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: _RecentMaintenanceCard(
                   summary: s,
                   onOpenVehicle: widget.onOpenVehicle,
+                  onManageMaintenance: widget.onManageMaintenance,
                 ),
               ),
             ],
@@ -169,6 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _RecentMaintenanceCard(
             summary: s,
             onOpenVehicle: widget.onOpenVehicle,
+            onManageMaintenance: widget.onManageMaintenance,
           ),
         ],
         const SizedBox(height: 24),
@@ -194,6 +198,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   onNavigateToVehicles: () => widget.onNavigateToVehicles(),
                   onNavigateToDrivers: widget.onNavigateToDrivers,
                   onCreateVehicle: widget.onCreateVehicle,
+                  onManageMaintenance: widget.onManageMaintenance,
                 ),
               ),
             ],
@@ -210,6 +215,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onNavigateToVehicles: () => widget.onNavigateToVehicles(),
             onNavigateToDrivers: widget.onNavigateToDrivers,
             onCreateVehicle: widget.onCreateVehicle,
+            onManageMaintenance: widget.onManageMaintenance,
           ),
         ],
       ],
@@ -1030,10 +1036,12 @@ class _RecentMaintenanceCard extends StatelessWidget {
   const _RecentMaintenanceCard({
     required this.summary,
     required this.onOpenVehicle,
+    this.onManageMaintenance,
   });
 
   final DashboardSummary summary;
   final ValueChanged<String> onOpenVehicle;
+  final VoidCallback? onManageMaintenance;
 
   @override
   Widget build(BuildContext context) {
@@ -1074,6 +1082,14 @@ class _RecentMaintenanceCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              if (onManageMaintenance != null) ...[
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: onManageMaintenance,
+                  icon: const Icon(Icons.build_outlined, size: 14),
+                  label: const Text('Log / Edit'),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 10),
@@ -1244,6 +1260,7 @@ class _QuickActionCard extends StatelessWidget {
     required this.onNavigateToVehicles,
     required this.onNavigateToDrivers,
     required this.onCreateVehicle,
+    this.onManageMaintenance,
   });
 
   final int totalCount;
@@ -1251,6 +1268,7 @@ class _QuickActionCard extends StatelessWidget {
   final VoidCallback onNavigateToVehicles;
   final VoidCallback onNavigateToDrivers;
   final VoidCallback onCreateVehicle;
+  final VoidCallback? onManageMaintenance;
 
   @override
   Widget build(BuildContext context) {
@@ -1303,6 +1321,12 @@ class _QuickActionCard extends StatelessWidget {
                 icon: const Icon(Icons.badge_outlined, size: 16),
                 label: Text('Drivers ($totalDrivers)'),
               ),
+              if (onManageMaintenance != null)
+                OutlinedButton.icon(
+                  onPressed: onManageMaintenance,
+                  icon: const Icon(Icons.build_outlined, size: 16),
+                  label: const Text('Maintenance'),
+                ),
               FilledButton.icon(
                 onPressed: onCreateVehicle,
                 icon: const Icon(Icons.add, size: 16),

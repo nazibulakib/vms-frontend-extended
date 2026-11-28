@@ -19,6 +19,8 @@ import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_detail_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_form_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_list_screen.dart';
+import 'package:vms_frontend/features/vehicles/widgets/assign_driver_dialog.dart';
+import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_section.dart';
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
 import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
@@ -186,9 +188,11 @@ class _AppShellState extends State<AppShell> {
       MaterialPageRoute<dynamic>(
         builder: (_) => VehicleFormScreen(
           vehicle: vehicle,
+          vehicleRepository: _vehicleRepository,
           onSave: (draft) => vehicle == null
               ? _vehicleRepository.createVehicle(draft)
               : _vehicleRepository.updateVehicle(draft),
+          onDocumentsChanged: _refreshActiveAndDashboard,
           onNavigateToDashboard: () => _selectTab(0),
           onNavigateToVehicles: () => _selectTab(1),
           onNavigateToDrivers: () => _selectTab(2),
@@ -251,6 +255,67 @@ class _AppShellState extends State<AppShell> {
       );
       return false;
     }
+  }
+
+  Future<void> _assignDriverFromList(Vehicle vehicle) async {
+    final result = await showAssignDriverDialog(
+      context,
+      driverRepository: _driverRepository,
+      vehicleNumber: vehicle.vehicleNumber,
+      currentDriver: vehicle.driver,
+    );
+    if (result == null || !mounted) return;
+
+    setState(() => _isMutating = true);
+    try {
+      if (result is UnassignDriverResult) {
+        await _vehicleRepository.unassignDriver(vehicle.id);
+        if (!mounted) return;
+        setState(() => _isMutating = false);
+        _refreshActiveAndDashboard();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Driver unassigned from ${vehicle.vehicleNumber}.'),
+          ),
+        );
+      } else if (result is AssignDriverSelection) {
+        await _vehicleRepository.assignDriver(vehicle.id, result.driverId);
+        if (!mounted) return;
+        setState(() => _isMutating = false);
+        _refreshActiveAndDashboard();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Driver assigned to ${vehicle.vehicleNumber}.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isMutating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
+  Future<void> _openVehicleMaintenance(Vehicle vehicle) async {
+    await showVehicleMaintenanceModal(
+      context,
+      vehicle: vehicle,
+      vehicleRepository: _vehicleRepository,
+      onChanged: _refreshActiveAndDashboard,
+    );
+  }
+
+  Future<void> _quickManageMaintenance() async {
+    final selected = await showDialog<Vehicle>(
+      context: context,
+      builder: (_) => _SelectVehicleForMaintenanceDialog(
+        vehicleRepository: _vehicleRepository,
+      ),
+    );
+    if (selected == null || !mounted) return;
+    await _openVehicleMaintenance(selected);
   }
 
   Future<void> _openVehicleDetail(String vehicleId) async {
@@ -384,6 +449,7 @@ class _AppShellState extends State<AppShell> {
           onCreateVehicle: () => unawaited(_openVehicleForm()),
           onCreateDriver: () => unawaited(_openDriverForm()),
           onRefresh: _loadDashboard,
+          onManageMaintenance: () => unawaited(_quickManageMaintenance()),
         );
       case 1:
         return VehicleListScreen(
@@ -398,6 +464,8 @@ class _AppShellState extends State<AppShell> {
           onView: (v) => unawaited(_openVehicleDetail(v.id)),
           onEdit: (v) => unawaited(_openVehicleForm(vehicle: v)),
           onDelete: (v) => unawaited(_deleteVehicle(v)),
+          onAssignDriver: (v) => unawaited(_assignDriverFromList(v)),
+          onManageMaintenance: (v) => unawaited(_openVehicleMaintenance(v)),
         );
       default:
         return DriverListScreen(
@@ -449,6 +517,162 @@ class _AppShellState extends State<AppShell> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _SelectVehicleForMaintenanceDialog extends StatefulWidget {
+  const _SelectVehicleForMaintenanceDialog({required this.vehicleRepository});
+
+  final VehicleRepository vehicleRepository;
+
+  @override
+  State<_SelectVehicleForMaintenanceDialog> createState() =>
+      _SelectVehicleForMaintenanceDialogState();
+}
+
+class _SelectVehicleForMaintenanceDialogState
+    extends State<_SelectVehicleForMaintenanceDialog> {
+  final _filterController = TextEditingController();
+  List<Vehicle>? _vehicles;
+  String? _error;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _filterController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final page = await widget.vehicleRepository.listVehicles(
+        const VehicleQuery(size: 100),
+      );
+      if (!mounted) return;
+      setState(() {
+        _vehicles = page.items;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _filterController.text.trim().toLowerCase();
+    final filtered = (_vehicles ?? const <Vehicle>[])
+        .where((v) {
+          if (query.isEmpty) return true;
+          return v.vehicleNumber.toLowerCase().contains(query) ||
+              v.brand.toLowerCase().contains(query) ||
+              v.model.toLowerCase().contains(query);
+        })
+        .toList(growable: false);
+
+    return AlertDialog(
+      title: const Text('Select Vehicle for Maintenance'),
+      content: SizedBox(
+        width: 440,
+        child: _isLoading
+            ? const SizedBox(
+                height: 140,
+                child: LoadingIndicator(message: 'Loading vehicles…'),
+              )
+            : _error != null
+            ? Text(
+                _error!,
+                style: const TextStyle(
+                  color: AppTheme.statusDisconnectedText,
+                  fontSize: 13,
+                ),
+              )
+            : _vehicles == null || _vehicles!.isEmpty
+            ? const Text(
+                'No vehicles registered yet.',
+                style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: _filterController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Search by vehicle number, brand, model…',
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: filtered.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 20),
+                            child: Text(
+                              'No matching vehicles.',
+                              style: TextStyle(
+                                color: AppTheme.mutedInk,
+                                fontSize: 13,
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: filtered.length,
+                            itemBuilder: (context, index) {
+                              final vehicle = filtered[index];
+                              return ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.directions_car_outlined,
+                                  color: AppTheme.starkBlue,
+                                  size: 20,
+                                ),
+                                title: Text(
+                                  vehicle.vehicleNumber,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${vehicle.brand} ${vehicle.model} • ${vehicle.company}',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                ),
+                                onTap: () => Navigator.pop(context, vehicle),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+      ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
     );
   }
 }

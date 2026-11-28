@@ -21,6 +21,8 @@ class VehicleListScreen extends StatefulWidget {
     required this.onView,
     required this.onEdit,
     required this.onDelete,
+    this.onAssignDriver,
+    this.onManageMaintenance,
   });
 
   final PagedResult<Vehicle>? result;
@@ -33,6 +35,8 @@ class VehicleListScreen extends StatefulWidget {
   final ValueChanged<Vehicle> onView;
   final ValueChanged<Vehicle> onEdit;
   final ValueChanged<Vehicle> onDelete;
+  final ValueChanged<Vehicle>? onAssignDriver;
+  final ValueChanged<Vehicle>? onManageMaintenance;
 
   @override
   State<VehicleListScreen> createState() => _VehicleListScreenState();
@@ -387,6 +391,8 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                         onView: widget.onView,
                         onEdit: widget.onEdit,
                         onDelete: widget.onDelete,
+                        onAssignDriver: widget.onAssignDriver,
+                        onManageMaintenance: widget.onManageMaintenance,
                       )
                     else
                       Padding(
@@ -396,6 +402,8 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                           onView: widget.onView,
                           onEdit: widget.onEdit,
                           onDelete: widget.onDelete,
+                          onAssignDriver: widget.onAssignDriver,
+                          onManageMaintenance: widget.onManageMaintenance,
                         ),
                       ),
                     const Divider(color: AppTheme.border),
@@ -431,22 +439,26 @@ class _DesktopTableView extends StatelessWidget {
     required this.onView,
     required this.onEdit,
     required this.onDelete,
+    this.onAssignDriver,
+    this.onManageMaintenance,
   });
 
   final List<Vehicle> vehicles;
   final ValueChanged<Vehicle> onView;
   final ValueChanged<Vehicle> onEdit;
   final ValueChanged<Vehicle> onDelete;
+  final ValueChanged<Vehicle>? onAssignDriver;
+  final ValueChanged<Vehicle>? onManageMaintenance;
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 960),
+        constraints: const BoxConstraints(minWidth: 880),
         child: DataTable(
-          horizontalMargin: 16,
-          columnSpacing: 20,
+          horizontalMargin: 12,
+          columnSpacing: 12,
           headingRowHeight: 42,
           dataRowMinHeight: 54,
           dataRowMaxHeight: 60,
@@ -465,6 +477,70 @@ class _DesktopTableView extends StatelessWidget {
             DataColumn(label: Text('Actions')),
           ],
           rows: vehicles.map((vehicle) {
+            final driverCellContent = vehicle.driver != null
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            vehicle.driver!.fullName,
+                            style: const TextStyle(
+                              color: AppTheme.ink,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 12,
+                            ),
+                          ),
+                          Text(
+                            vehicle.driver!.licenseNumber,
+                            style: const TextStyle(
+                              color: AppTheme.subtleInk,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (onAssignDriver != null) ...[
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 15,
+                          color: AppTheme.starkBlue,
+                        ),
+                      ],
+                    ],
+                  )
+                : onAssignDriver != null
+                ? const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.person_add_outlined,
+                        size: 15,
+                        color: AppTheme.starkBlue,
+                      ),
+                      SizedBox(width: 5),
+                      Text(
+                        'Assign driver',
+                        style: TextStyle(
+                          color: AppTheme.starkBlue,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  )
+                : const Text(
+                    'Unassigned',
+                    style: TextStyle(
+                      color: AppTheme.subtleInk,
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  );
+
             return DataRow(
               cells: [
                 DataCell(
@@ -513,36 +589,24 @@ class _DesktopTableView extends StatelessWidget {
                   ),
                 ),
                 DataCell(
-                  vehicle.driver != null
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              vehicle.driver!.fullName,
-                              style: const TextStyle(
-                                color: AppTheme.ink,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 12,
+                  onAssignDriver != null
+                      ? Tooltip(
+                          message: vehicle.driver != null
+                              ? 'Change or unassign driver'
+                              : 'Assign driver',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => onAssignDriver!(vehicle),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
                               ),
+                              child: driverCellContent,
                             ),
-                            Text(
-                              vehicle.driver!.licenseNumber,
-                              style: const TextStyle(
-                                color: AppTheme.subtleInk,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        )
-                      : const Text(
-                          'Unassigned',
-                          style: TextStyle(
-                            color: AppTheme.subtleInk,
-                            fontSize: 12,
-                            fontStyle: FontStyle.italic,
                           ),
-                        ),
+                        )
+                      : driverCellContent,
                 ),
                 DataCell(
                   VehicleExpiryBadge(
@@ -560,47 +624,79 @@ class _DesktopTableView extends StatelessWidget {
                         tooltip: 'View details',
                         icon: const Icon(
                           Icons.visibility_outlined,
-                          size: 18,
+                          size: 17,
                           color: AppTheme.ink,
                         ),
                         onPressed: () => onView(vehicle),
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
+                          minWidth: 28,
+                          minHeight: 28,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      if (onAssignDriver != null)
+                        IconButton(
+                          tooltip: vehicle.driver != null
+                              ? 'Change driver'
+                              : 'Assign driver',
+                          icon: const Icon(
+                            Icons.person_add_alt_1_outlined,
+                            size: 17,
+                            color: AppTheme.starkBlue,
+                          ),
+                          onPressed: () => onAssignDriver!(vehicle),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                        ),
+                      if (onManageMaintenance != null)
+                        IconButton(
+                          tooltip: 'Maintenance log',
+                          icon: const Icon(
+                            Icons.build_outlined,
+                            size: 16,
+                            color: AppTheme.statusWarningText,
+                          ),
+                          onPressed: () => onManageMaintenance!(vehicle),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                        ),
                       IconButton(
                         tooltip: 'Edit vehicle',
                         icon: const Icon(
                           Icons.edit_outlined,
-                          size: 18,
+                          size: 17,
                           color: AppTheme.starkBlue,
                         ),
                         onPressed: () => onEdit(vehicle),
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
+                          minWidth: 28,
+                          minHeight: 28,
                         ),
                       ),
-                      const SizedBox(width: 4),
                       IconButton(
                         tooltip: 'Delete vehicle',
                         icon: const Icon(
                           Icons.delete_outline_rounded,
-                          size: 18,
+                          size: 17,
                           color: AppTheme.statusDisconnectedText,
                         ),
                         onPressed: () => onDelete(vehicle),
                         visualDensity: VisualDensity.compact,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
+                          minWidth: 28,
+                          minHeight: 28,
                         ),
                       ),
                     ],
@@ -621,12 +717,16 @@ class _MobileCardListView extends StatelessWidget {
     required this.onView,
     required this.onEdit,
     required this.onDelete,
+    this.onAssignDriver,
+    this.onManageMaintenance,
   });
 
   final List<Vehicle> vehicles;
   final ValueChanged<Vehicle> onView;
   final ValueChanged<Vehicle> onEdit;
   final ValueChanged<Vehicle> onDelete;
+  final ValueChanged<Vehicle>? onAssignDriver;
+  final ValueChanged<Vehicle>? onManageMaintenance;
 
   @override
   Widget build(BuildContext context) {
@@ -683,41 +783,72 @@ class _MobileCardListView extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 const Divider(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => onView(vehicle),
-                      icon: const Icon(Icons.visibility_outlined, size: 16),
-                      label: const Text('Details'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => onEdit(vehicle),
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        size: 16,
-                        color: AppTheme.starkBlue,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => onView(vehicle),
+                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                        label: const Text('Details'),
                       ),
-                      label: const Text(
-                        'Edit',
-                        style: TextStyle(color: AppTheme.starkBlue),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => onDelete(vehicle),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        size: 16,
-                        color: AppTheme.statusDisconnectedText,
-                      ),
-                      label: const Text(
-                        'Delete',
-                        style: TextStyle(
-                          color: AppTheme.statusDisconnectedText,
+                      if (onAssignDriver != null)
+                        TextButton.icon(
+                          onPressed: () => onAssignDriver!(vehicle),
+                          icon: const Icon(
+                            Icons.person_add_alt_1_outlined,
+                            size: 16,
+                            color: AppTheme.starkBlue,
+                          ),
+                          label: Text(
+                            vehicle.driver != null ? 'Driver' : 'Assign Driver',
+                            style: const TextStyle(color: AppTheme.starkBlue),
+                          ),
+                        ),
+                      if (onManageMaintenance != null)
+                        TextButton.icon(
+                          onPressed: () => onManageMaintenance!(vehicle),
+                          icon: const Icon(
+                            Icons.build_outlined,
+                            size: 15,
+                            color: AppTheme.statusWarningText,
+                          ),
+                          label: const Text(
+                            'Service',
+                            style: TextStyle(color: AppTheme.statusWarningText),
+                          ),
+                        ),
+                      TextButton.icon(
+                        onPressed: () => onEdit(vehicle),
+                        icon: const Icon(
+                          Icons.edit_outlined,
+                          size: 16,
+                          color: AppTheme.starkBlue,
+                        ),
+                        label: const Text(
+                          'Edit',
+                          style: TextStyle(color: AppTheme.starkBlue),
                         ),
                       ),
-                    ),
-                  ],
+                      TextButton.icon(
+                        onPressed: () => onDelete(vehicle),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                          color: AppTheme.statusDisconnectedText,
+                        ),
+                        label: const Text(
+                          'Delete',
+                          style: TextStyle(
+                            color: AppTheme.statusDisconnectedText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
