@@ -273,7 +273,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
 
     return StarkShellScaffold(
       selectedTabIndex: 2,
-      headerTitle: _isEditing ? 'Drivers / Edit' : 'Drivers / Register',
+      headerTitle: _isEditing ? 'Drivers / Update' : 'Drivers / New Profile',
       body: content,
       backLabel: 'Back to drivers',
       onBack: () => Navigator.of(context).pop(),

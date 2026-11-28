@@ -379,9 +379,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
 
     return StarkShellScaffold(
       selectedTabIndex: 1,
-      headerTitle: _vehicle != null
-          ? 'Vehicles / ${_vehicle!.vehicleNumber}'
-          : 'Vehicle Details',
+      headerTitle: _vehicle != null ? 'Vehicles / Details' : 'Vehicle Details',
       body: content,
       backLabel: 'Back to vehicles',
       onBack: () => Navigator.of(context).pop(),

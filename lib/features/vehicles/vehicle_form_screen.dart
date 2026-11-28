@@ -456,7 +456,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
 
     return StarkShellScaffold(
       selectedTabIndex: 1,
-      headerTitle: _isEditing ? 'Vehicles / Edit' : 'Vehicles / Register',
+      headerTitle: _isEditing ? 'Vehicles / Update' : 'Vehicles / New Asset',
       body: formContent,
       backLabel: 'Back to fleet',
       onBack: () => Navigator.of(context).pop(_createdVehicle),

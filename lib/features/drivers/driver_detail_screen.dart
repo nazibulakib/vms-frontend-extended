@@ -420,9 +420,7 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
 
     return StarkShellScaffold(
       selectedTabIndex: 2,
-      headerTitle: _driver != null
-          ? 'Drivers / ${_driver!.fullName}'
-          : 'Driver Profile',
+      headerTitle: 'Drivers / Profile',
       body: content,
       backLabel: 'Back to drivers',
       onBack: () => Navigator.of(context).pop(),

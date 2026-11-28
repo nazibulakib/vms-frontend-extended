@@ -130,6 +130,14 @@ class _TopHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final segments = <String>[
+      'Stark Fleet',
+      ...currentTabTitle
+          .split('/')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty),
+    ];
+
     return Container(
       height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -142,14 +150,34 @@ class _TopHeaderBar extends StatelessWidget {
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
-            child: Text(
-              currentTabTitle,
+            child: Row(
               key: ValueKey(currentTabTitle),
-              style: AppTheme.displayStyle(
-                color: AppTheme.ink,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < segments.length; i++) ...[
+                  if (i > 0)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 16,
+                        color: AppTheme.subtleInk,
+                      ),
+                    ),
+                  Text(
+                    segments[i],
+                    style: TextStyle(
+                      color: i == segments.length - 1
+                          ? AppTheme.mutedInk
+                          : AppTheme.subtleInk,
+                      fontSize: 13,
+                      fontWeight: i == segments.length - 1
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           const Spacer(),

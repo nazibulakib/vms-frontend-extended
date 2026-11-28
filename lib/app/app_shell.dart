@@ -422,9 +422,9 @@ class _AppShellState extends State<AppShell> {
   }
 
   String get _headerTitle => switch (_selectedTabIndex) {
-    0 => 'Dashboard',
-    1 => 'Vehicle List',
-    _ => 'Drivers',
+    0 => 'Overview',
+    1 => 'Fleet Directory',
+    _ => 'Driver Roster',
   };
 
   Widget _buildActiveView() {
