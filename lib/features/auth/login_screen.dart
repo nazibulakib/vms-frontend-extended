@@ -94,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Future<void> _signIn() async {
+    if (_isSubmitting || _isRestoring) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _isSubmitting = true;
@@ -320,7 +321,10 @@ class _LoginScreenState extends State<LoginScreen>
                                       autofillHints: const [
                                         AutofillHints.password,
                                       ],
-                                      onFieldSubmitted: (_) => _signIn(),
+                                      onFieldSubmitted:
+                                          _isSubmitting || _isRestoring
+                                          ? null
+                                          : (_) => _signIn(),
                                       decoration: InputDecoration(
                                         hintText: '••••••••',
                                         prefixIcon: const Icon(
@@ -508,13 +512,29 @@ class _LoginScreenState extends State<LoginScreen>
                                         ),
                                       ),
                                       child: _isSubmitting || _isRestoring
-                                          ? const SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white,
-                                              ),
+                                          ? Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const SizedBox(
+                                                  width: 18,
+                                                  height: 18,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: Colors.white,
+                                                      ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Text(
+                                                  _isRestoring
+                                                      ? 'Checking session…'
+                                                      : 'Signing in…',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ],
                                             )
                                           : const Text(
                                               'Login',

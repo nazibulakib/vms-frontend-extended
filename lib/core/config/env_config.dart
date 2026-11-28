@@ -11,7 +11,7 @@ class EnvConfig {
 
   static const int apiRequestTimeoutSeconds = int.fromEnvironment(
     'API_REQUEST_TIMEOUT_SECONDS',
-    defaultValue: 110,
+    defaultValue: 180,
   );
 
   static const Duration apiRequestTimeout = Duration(

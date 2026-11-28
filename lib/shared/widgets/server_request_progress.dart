@@ -13,7 +13,7 @@ class ServerRequestProgress extends StatefulWidget {
 
 class _ServerRequestProgressState extends State<ServerRequestProgress> {
   static const _waitMessage =
-      'The server may be waking from inactivity. Startup can take about a minute. Keep this page open while it responds.';
+      'The server may be waking from inactivity. Startup can take up to 3 minutes. Please keep this page open without clicking again.';
 
   Timer? _waitTimer;
   bool _showWaitMessage = false;
