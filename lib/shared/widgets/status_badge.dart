@@ -27,17 +27,19 @@ class StatusPill extends StatelessWidget {
     return Semantics(
       label: semanticsLabel ?? 'Status: $label',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(12),
-          border: borderColor != null ? Border.all(color: borderColor!) : null,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: borderColor ?? textColor.withValues(alpha: 0.16),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 13, color: textColor),
+              Icon(icon, size: 12.5, color: textColor),
               const SizedBox(width: 4),
             ],
             Text(
@@ -45,7 +47,8 @@ class StatusPill extends StatelessWidget {
               style: TextStyle(
                 color: textColor,
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.1,
               ),
             ),
           ],
@@ -98,20 +101,23 @@ class DriverStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parsed = DriverStatusInfo.fromApi(status);
-    final (bg, text) = switch (parsed) {
+    final (bg, text, icon) = switch (parsed) {
       DriverStatus.active => (
         AppTheme.statusConnectedBg,
         AppTheme.statusConnectedText,
+        Icons.check_circle_outline_rounded,
       ),
       DriverStatus.inactive => (
         AppTheme.statusDisabledBg,
         AppTheme.statusDisabledText,
+        Icons.pause_circle_outline_rounded,
       ),
     };
     return StatusPill(
       label: parsed.label,
       backgroundColor: bg,
       textColor: text,
+      icon: icon,
       semanticsLabel: 'Driver status: ${parsed.label}',
     );
   }

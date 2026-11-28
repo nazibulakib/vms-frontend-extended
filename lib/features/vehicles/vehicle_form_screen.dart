@@ -288,106 +288,95 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
       children: [
         AnimatedEntrance(
           delayMs: 0,
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Back to vehicle list',
-                icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                onPressed: () => Navigator.of(context).pop(_createdVehicle),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                _isEditing ? 'Edit Vehicle' : 'Register Vehicle',
-                style: AppTheme.displayStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
-                  letterSpacing: -0.4,
-                ),
-              ),
-            ],
+          child: ResponsivePageHeader(
+            title: _isEditing ? 'Edit Vehicle' : 'Register Vehicle',
+            subtitle: _isEditing
+                ? 'Update fleet vehicle specifications and compliance documents.'
+                : 'Add a new fleet asset and optionally attach compliance documents.',
+            onBack: () => Navigator.of(context).pop(_createdVehicle),
+            backTooltip: 'Back to vehicle list',
           ),
         ),
         const SizedBox(height: 18),
         AnimatedEntrance(
           delayMs: 50,
-          child: Container(
-            padding: EdgeInsets.all(width < 600 ? 18 : 28),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-              border: Border.all(color: AppTheme.border),
-              boxShadow: AppTheme.cardShadow,
-            ),
+          child: StarkSurfaceCard(
+            padding: EdgeInsets.all(width < 600 ? 18 : 26),
             child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _FieldLabel(
-                  label: 'Vehicle Number',
-                  child: TextFormField(
-                    controller: _numberController,
-                    textCapitalization: TextCapitalization.characters,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      hintText: 'e.g. DHAKA-METRO-GA-11-4821',
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionCardHeader(
+                    icon: Icons.directions_car_outlined,
+                    title: 'Vehicle Information',
+                    subtitle: 'Registration number, model, company, and status',
+                  ),
+                  const SizedBox(height: 20),
+                  _FieldLabel(
+                    label: 'Vehicle Number',
+                    child: TextFormField(
+                      controller: _numberController,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. DHAKA-METRO-GA-11-4821',
+                      ),
+                      validator: (val) => _required(val, 'vehicle number'),
                     ),
-                    validator: (val) => _required(val, 'vehicle number'),
                   ),
-                ),
-                const SizedBox(height: 18),
-                if (twoColumns)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _buildTypeField(vehicleTypes)),
-                      const SizedBox(width: 16),
-                      Expanded(child: _buildBrandField()),
-                    ],
-                  )
-                else ...[
-                  _buildTypeField(vehicleTypes),
                   const SizedBox(height: 18),
-                  _buildBrandField(),
-                ],
-                const SizedBox(height: 18),
-                if (twoColumns)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _buildModelField()),
-                      const SizedBox(width: 16),
-                      Expanded(child: _buildCompanyField()),
-                    ],
-                  )
-                else ...[
-                  _buildModelField(),
+                  if (twoColumns)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildTypeField(vehicleTypes)),
+                        const SizedBox(width: 16),
+                        Expanded(child: _buildBrandField()),
+                      ],
+                    )
+                  else ...[
+                    _buildTypeField(vehicleTypes),
+                    const SizedBox(height: 18),
+                    _buildBrandField(),
+                  ],
                   const SizedBox(height: 18),
-                  _buildCompanyField(),
-                ],
-                const SizedBox(height: 18),
-                _FieldLabel(
-                  label: 'Status',
-                  child: DropdownButtonFormField<VehicleStatus>(
-                    initialValue: _status,
-                    isExpanded: true,
-                    items: VehicleStatus.values
-                        .map(
-                          (status) => DropdownMenuItem(
-                            value: status,
-                            child: Text(status.label),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) setState(() => _status = val);
-                    },
+                  if (twoColumns)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildModelField()),
+                        const SizedBox(width: 16),
+                        Expanded(child: _buildCompanyField()),
+                      ],
+                    )
+                  else ...[
+                    _buildModelField(),
+                    const SizedBox(height: 18),
+                    _buildCompanyField(),
+                  ],
+                  const SizedBox(height: 18),
+                  _FieldLabel(
+                    label: 'Status',
+                    child: DropdownButtonFormField<VehicleStatus>(
+                      initialValue: _status,
+                      isExpanded: true,
+                      items: VehicleStatus.values
+                          .map(
+                            (status) => DropdownMenuItem(
+                              value: status,
+                              child: Text(status.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => _status = val);
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           ),
         ),
         const SizedBox(height: 20),
@@ -396,10 +385,10 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
         if (_saveError != null) ...[
           Container(
             margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppTheme.statusDisconnectedBg,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: AppTheme.statusDisconnectedBorder,
               ),
@@ -411,7 +400,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                   _saveError!,
                   style: const TextStyle(
                     color: AppTheme.statusDisconnectedText,
-                    fontSize: 12,
+                    fontSize: 12.5,
                   ),
                 ),
                 if (_saveTimedOut) ...[
@@ -430,7 +419,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
           const SizedBox(height: 16),
         ],
         SizedBox(
-          height: 44,
+          height: 46,
           child: FilledButton(
             onPressed: _isSaving ? null : _save,
             child: _isSaving
@@ -479,26 +468,13 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     final effectiveVehicle = _effectiveVehicle;
     if (effectiveVehicle != null && widget.vehicleRepository != null) {
       if (_isDocsLoading && _docList == null) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.border),
-            boxShadow: AppTheme.cardShadow,
-          ),
-          child: const LoadingIndicator(message: 'Loading vehicle documents…'),
+        return const StarkSurfaceCard(
+          padding: EdgeInsets.all(24),
+          child: LoadingIndicator(message: 'Loading vehicle documents…'),
         );
       }
       if (_docsError != null && _docList == null) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppTheme.border),
-            boxShadow: AppTheme.cardShadow,
-          ),
+        return StarkSurfaceCard(
           child: ErrorView(
             title: 'Could not load documents',
             message: _docsError!,
@@ -523,20 +499,14 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
       }
     }
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: AppTheme.cardShadow,
-      ),
+    return StarkSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionCardHeader(
             icon: Icons.description_outlined,
             title: 'Vehicle Documents (${_pendingDocuments.length})',
+            subtitle: 'Queued uploads submitted alongside registration',
             trailing: OutlinedButton.icon(
               onPressed: _isSaving
                   ? null
@@ -545,16 +515,16 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
               label: const Text('Add Document'),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           const Text(
             'Optional: attach registration, tax token, insurance, or fitness documents now. They will upload when you click Save.',
-            style: TextStyle(color: AppTheme.mutedInk, fontSize: 12),
+            style: TextStyle(color: AppTheme.mutedInk, fontSize: 12.5),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           const Divider(),
           if (_pendingDocuments.isEmpty)
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
+              padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text(
                   'No documents queued yet.',
@@ -563,104 +533,109 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
               ),
             )
           else
-            Column(
-              children: [
-                for (var i = 0; i < _pendingDocuments.length; i++)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: AppTheme.border),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                children: [
+                  for (var i = 0; i < _pendingDocuments.length; i++)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceAlt,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.borderSubtle),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: AppTheme.starkBlueLight,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(
+                              _pendingDocuments[i].contentType ==
+                                      'application/pdf'
+                                  ? Icons.picture_as_pdf_outlined
+                                  : Icons.image_outlined,
+                              size: 18,
+                              color: AppTheme.starkBlue,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _pendingDocuments[i].documentType.label,
+                                  style: AppTheme.displayStyle(
+                                    color: AppTheme.ink,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${_pendingDocuments[i].filename} • ${Formatters.fileSize(_pendingDocuments[i].bytes.length)}',
+                                  style: const TextStyle(
+                                    color: AppTheme.mutedInk,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                if (_pendingDocuments[i].expiryDate != null)
+                                  Text(
+                                    'Expiry Date: ${Formatters.displayDate(_pendingDocuments[i].expiryDate)}',
+                                    style: const TextStyle(
+                                      color: AppTheme.ink,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                if (_pendingDocuments[i].notes != null &&
+                                    _pendingDocuments[i].notes!.isNotEmpty)
+                                  Text(
+                                    _pendingDocuments[i].notes!,
+                                    style: const TextStyle(
+                                      color: AppTheme.subtleInk,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Edit document',
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: AppTheme.starkBlue,
+                            ),
+                            onPressed: _isSaving
+                                ? null
+                                : () => unawaited(_addOrEditPendingDocument(i)),
+                          ),
+                          IconButton(
+                            tooltip: 'Remove document',
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: AppTheme.statusDisconnectedText,
+                            ),
+                            onPressed: _isSaving
+                                ? null
+                                : () => setState(
+                                    () => _pendingDocuments.removeAt(i),
+                                  ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: AppTheme.starkBlueLight,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            _pendingDocuments[i].contentType == 'application/pdf'
-                                ? Icons.picture_as_pdf_outlined
-                                : Icons.image_outlined,
-                            size: 18,
-                            color: AppTheme.starkBlue,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _pendingDocuments[i].documentType.label,
-                                style: const TextStyle(
-                                  color: AppTheme.ink,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${_pendingDocuments[i].filename} • ${Formatters.fileSize(_pendingDocuments[i].bytes.length)}',
-                                style: const TextStyle(
-                                  color: AppTheme.mutedInk,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              if (_pendingDocuments[i].expiryDate != null)
-                                Text(
-                                  'Expiry Date: ${Formatters.displayDate(_pendingDocuments[i].expiryDate)}',
-                                  style: const TextStyle(
-                                    color: AppTheme.ink,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              if (_pendingDocuments[i].notes != null &&
-                                  _pendingDocuments[i].notes!.isNotEmpty)
-                                Text(
-                                  _pendingDocuments[i].notes!,
-                                  style: const TextStyle(
-                                    color: AppTheme.subtleInk,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Edit document',
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            size: 18,
-                            color: AppTheme.starkBlue,
-                          ),
-                          onPressed: _isSaving
-                              ? null
-                              : () => unawaited(_addOrEditPendingDocument(i)),
-                        ),
-                        IconButton(
-                          tooltip: 'Remove document',
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            size: 18,
-                            color: AppTheme.statusDisconnectedText,
-                          ),
-                          onPressed: _isSaving
-                              ? null
-                              : () => setState(
-                                  () => _pendingDocuments.removeAt(i),
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
         ],
       ),
@@ -739,14 +714,7 @@ class _FieldLabel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppTheme.ink,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text(label, style: AppTheme.fieldLabelStyle()),
         const SizedBox(height: 6),
         child,
       ],

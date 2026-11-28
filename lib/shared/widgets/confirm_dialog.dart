@@ -8,16 +8,46 @@ Future<bool> showConfirmDialog(
   required String confirmLabel,
   bool destructive = true,
 }) async {
+  final iconBg = destructive
+      ? AppTheme.statusDisconnectedBg
+      : AppTheme.starkBlueLight;
+  final iconColor = destructive
+      ? AppTheme.statusDisconnectedText
+      : AppTheme.starkBlue;
+
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      title: Text(title),
+      title: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(
+              destructive
+                  ? Icons.warning_amber_rounded
+                  : Icons.help_outline_rounded,
+              size: 19,
+              color: iconColor,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(title)),
+        ],
+      ),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Text(
           message,
-          style: const TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+          style: const TextStyle(
+            color: AppTheme.mutedInk,
+            fontSize: 13.5,
+            height: 1.5,
+          ),
         ),
       ),
       actions: [

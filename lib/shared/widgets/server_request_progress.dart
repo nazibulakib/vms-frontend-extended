@@ -42,45 +42,59 @@ class _ServerRequestProgressState extends State<ServerRequestProgress> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(
-            semanticsLabel: 'Request in progress',
+          const SizedBox(
+            width: 30,
+            height: 30,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.8,
+              semanticsLabel: 'Request in progress',
+            ),
           ),
-          if (_showWaitMessage) ...[
-            const SizedBox(height: 16),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.statusWarningBg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.statusWarningBorder),
-                ),
-                child: const Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.schedule_rounded,
-                      color: AppTheme.statusWarningText,
-                      size: 18,
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _waitMessage,
-                        textAlign: TextAlign.left,
-                        style: TextStyle(
-                          color: AppTheme.statusWarningText,
-                          fontSize: 13,
-                          height: 1.45,
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            child: _showWaitMessage
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppTheme.statusWarningBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppTheme.statusWarningBorder,
+                          ),
+                        ),
+                        child: const Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.schedule_rounded,
+                              color: AppTheme.statusWarningText,
+                              size: 18,
+                            ),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _waitMessage,
+                                textAlign: TextAlign.left,
+                                style: TextStyle(
+                                  color: AppTheme.statusWarningText,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

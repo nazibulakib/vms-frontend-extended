@@ -224,9 +224,9 @@ class _LoginScreenState extends State<LoginScreen>
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   // Form Title
-                                  const Text(
+                                  Text(
                                     'Login',
-                                    style: TextStyle(
+                                    style: AppTheme.displayStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w700,
                                       color: AppTheme.ink,
@@ -642,7 +642,7 @@ class _StarkBrandHeader extends StatelessWidget {
           style: AppTheme.displayStyle(
             color: Colors.white,
             fontSize: 25,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             letterSpacing: 3.5,
             height: 1.1,
           ),

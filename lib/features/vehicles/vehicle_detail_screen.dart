@@ -316,7 +316,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
             padding: EdgeInsets.all(padding),
             children: [
               AnimatedEntrance(delayMs: 0, child: _buildHeader(vehicle)),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               AnimatedEntrance(
                 delayMs: 50,
                 child: width >= 960
@@ -391,111 +391,66 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
   }
 
   Widget _buildHeader(Vehicle vehicle) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(width: 4),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      vehicle.vehicleNumber,
-                      style: AppTheme.monoStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    VehicleStatusBadge(status: vehicle.status),
-                    const SizedBox(width: 8),
-                    VehicleExpiryBadge(
-                      expiryStatus: vehicle.expiryEnum,
-                      expiredCount: vehicle.expiredDocumentsCount,
-                      expiringSoonCount: vehicle.expiringSoonDocumentsCount,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${vehicle.brand} ${vehicle.model} • ${vehicle.type} • ${vehicle.company}',
-                  style: const TextStyle(
-                    color: AppTheme.mutedInk,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ],
+    return ResponsivePageHeader(
+      title: vehicle.vehicleNumber,
+      isMonospaceTitle: true,
+      subtitle:
+          '${vehicle.brand} ${vehicle.model} • ${vehicle.type} • ${vehicle.company}',
+      onBack: () => Navigator.of(context).pop(),
+      backTooltip: 'Back to vehicles',
+      badges: [
+        VehicleStatusBadge(status: vehicle.status),
+        VehicleExpiryBadge(
+          expiryStatus: vehicle.expiryEnum,
+          expiredCount: vehicle.expiredDocumentsCount,
+          expiringSoonCount: vehicle.expiringSoonDocumentsCount,
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () async {
-                await widget.onEditVehicle(vehicle);
-                if (mounted) {
-                  await _loadAll();
-                }
-              },
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Edit'),
+      ],
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () async {
+            await widget.onEditVehicle(vehicle);
+            if (mounted) {
+              await _loadAll();
+            }
+          },
+          icon: const Icon(Icons.edit_outlined, size: 16),
+          label: const Text('Edit'),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.statusDisconnectedText,
+            side: const BorderSide(
+              color: AppTheme.statusDisconnectedBorder,
             ),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.statusDisconnectedText,
-                side: const BorderSide(
-                  color: AppTheme.statusDisconnectedBorder,
-                ),
-              ),
-              onPressed: () async {
-                final deleted = await widget.onDeleteVehicle(vehicle);
-                if (deleted && mounted) {
-                  Navigator.of(context).pop();
-                }
-              },
-              icon: const Icon(Icons.delete_outline_rounded, size: 16),
-              label: const Text('Delete'),
-            ),
-          ],
+          ),
+          onPressed: () async {
+            final navigator = Navigator.of(context);
+            final deleted = await widget.onDeleteVehicle(vehicle);
+            if (deleted && mounted) {
+              navigator.pop();
+            }
+          },
+          icon: const Icon(Icons.delete_outline_rounded, size: 16),
+          label: const Text('Delete'),
         ),
       ],
     );
   }
 
   Widget _buildOverviewCard(Vehicle vehicle) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: AppTheme.cardShadow,
-      ),
+    return StarkSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SectionCardHeader(
             icon: Icons.directions_car_outlined,
             title: 'Vehicle Overview & Status',
+            subtitle: 'Asset specification and readiness',
           ),
           const SizedBox(height: 16),
           Wrap(
-            spacing: 24,
+            spacing: 12,
             runSpacing: 12,
             children: [
               _InfoTile(label: 'Company', value: vehicle.company),
@@ -515,7 +470,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
               color: AppTheme.mutedInk,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -525,10 +480,13 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                 label: Text(status.label),
                 selected: selected,
                 selectedColor: AppTheme.starkBlueLight,
+                side: BorderSide(
+                  color: selected ? AppTheme.starkBlue : AppTheme.border,
+                ),
                 labelStyle: TextStyle(
                   color: selected ? AppTheme.starkBlueDark : AppTheme.mutedInk,
                   fontWeight: FontWeight.w600,
-                  fontSize: 12,
+                  fontSize: 12.5,
                 ),
                 onSelected: _isMutating ? null : (_) => _changeStatus(status),
               );
@@ -541,20 +499,14 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
 
   Widget _buildDriverCard(Vehicle vehicle) {
     final driver = vehicle.driver;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: AppTheme.cardShadow,
-      ),
+    return StarkSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionCardHeader(
             icon: Icons.badge_outlined,
             title: 'Assigned Driver',
+            subtitle: 'Current operator allocation',
             trailing: driver != null
                 ? TextButton(
                     onPressed: _isMutating ? null : _assignDriverDialog,
@@ -562,7 +514,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   )
                 : null,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (driver == null) ...[
             const Text(
               'No driver is currently assigned to this vehicle.',
@@ -575,46 +527,57 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
               label: const Text('Assign Driver'),
             ),
           ] else ...[
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppTheme.starkBlueLight,
-                  child: Text(
-                    driver.fullName.isNotEmpty
-                        ? driver.fullName[0].toUpperCase()
-                        : 'D',
-                    style: const TextStyle(
-                      color: AppTheme.starkBlue,
-                      fontWeight: FontWeight.w700,
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceAlt,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.borderSubtle),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: AppTheme.starkBlueLight,
+                    child: Text(
+                      driver.fullName.isNotEmpty
+                          ? driver.fullName[0].toUpperCase()
+                          : 'D',
+                      style: AppTheme.displayStyle(
+                        color: AppTheme.starkBlue,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        driver.fullName,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.ink,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          driver.fullName,
+                          style: AppTheme.displayStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.ink,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '${driver.licenseNumber} • ${driver.phone}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.mutedInk,
+                        const SizedBox(height: 2),
+                        Text(
+                          '${driver.licenseNumber} • ${driver.phone}',
+                          style: AppTheme.monoStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.mutedInk,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                DriverStatusBadge(status: driver.status),
-              ],
+                  DriverStatusBadge(status: driver.status),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             Wrap(
@@ -649,27 +612,38 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppTheme.subtleInk,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+    return Container(
+      constraints: const BoxConstraints(minWidth: 116),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceAlt,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.subtleInk,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.15,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppTheme.ink,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: AppTheme.displayStyle(
+              color: AppTheme.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.15,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

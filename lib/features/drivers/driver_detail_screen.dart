@@ -161,84 +161,42 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
             children: [
               AnimatedEntrance(
                 delayMs: 0,
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Back to drivers',
-                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: 4),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  driver.fullName,
-                                  style: AppTheme.displayStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppTheme.ink,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                DriverStatusBadge(status: driver.status),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'License: ${driver.licenseNumber} • ${driver.phone}',
-                              style: const TextStyle(
-                                color: AppTheme.mutedInk,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                child: ResponsivePageHeader(
+                  title: driver.fullName,
+                  subtitle: 'License: ${driver.licenseNumber} • ${driver.phone}',
+                  onBack: () => Navigator.of(context).pop(),
+                  backTooltip: 'Back to drivers',
+                  badges: [DriverStatusBadge(status: driver.status)],
+                  actions: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final updated = await widget.onEditDriver(driver);
+                        if (updated != null && mounted) {
+                          await _loadDriver();
+                        }
+                      },
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text('Edit'),
                     ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final updated = await widget.onEditDriver(driver);
-                            if (updated != null && mounted) {
-                              await _loadDriver();
-                            }
-                          },
-                          icon: const Icon(Icons.edit_outlined, size: 16),
-                          label: const Text('Edit'),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.statusDisconnectedText,
+                        side: const BorderSide(
+                          color: AppTheme.statusDisconnectedBorder,
                         ),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.statusDisconnectedText,
-                            side: const BorderSide(
-                              color: AppTheme.statusDisconnectedBorder,
-                            ),
-                          ),
-                          onPressed: () async {
-                            final navigator = Navigator.of(context);
-                            final deleted = await widget.onDeleteDriver(driver);
-                            if (deleted && mounted) {
-                              navigator.pop();
-                            }
-                          },
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            size: 16,
-                          ),
-                          label: const Text('Delete'),
-                        ),
-                      ],
+                      ),
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        final deleted = await widget.onDeleteDriver(driver);
+                        if (deleted && mounted) {
+                          navigator.pop();
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                      ),
+                      label: const Text('Delete'),
                     ),
                   ],
                 ),
@@ -246,163 +204,167 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
               const SizedBox(height: 20),
               AnimatedEntrance(
                 delayMs: 50,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    border: Border.all(color: AppTheme.border),
-                    boxShadow: AppTheme.cardShadow,
-                  ),
+                child: StarkSurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SectionCardHeader(
                         icon: Icons.badge_outlined,
                         title: 'Driver Details',
+                        subtitle: 'Identity, contact, and licensing records',
                       ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 28,
-                      runSpacing: 14,
-                      children: [
-                        _DetailItem(label: 'Full Name', value: driver.fullName),
-                        _DetailItem(label: 'Phone', value: driver.phone),
-                        _DetailItem(
-                          label: 'License Number',
-                          value: driver.licenseNumber,
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          _DetailItem(
+                            label: 'Full Name',
+                            value: driver.fullName,
+                          ),
+                          _DetailItem(
+                            label: 'Phone',
+                            value: driver.phone,
+                            tabular: true,
+                          ),
+                          _DetailItem(
+                            label: 'License Number',
+                            value: driver.licenseNumber,
+                            monospace: true,
+                          ),
+                          _DetailItem(
+                            label: 'License Expiry',
+                            value: Formatters.displayDate(
+                              driver.licenseExpiryDate,
+                            ),
+                            tabular: true,
+                          ),
+                        ],
+                      ),
+                      if (driver.notes != null && driver.notes!.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        const Divider(),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Notes',
+                          style: TextStyle(
+                            color: AppTheme.subtleInk,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        _DetailItem(
-                          label: 'License Expiry',
-                          value: Formatters.displayDate(
-                            driver.licenseExpiryDate,
+                        const SizedBox(height: 4),
+                        Text(
+                          driver.notes!,
+                          style: const TextStyle(
+                            color: AppTheme.ink,
+                            fontSize: 13,
+                            height: 1.45,
                           ),
                         ),
                       ],
-                    ),
-                    if (driver.notes != null && driver.notes!.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      const Divider(),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Notes',
-                        style: TextStyle(
-                          color: AppTheme.subtleInk,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        driver.notes!,
-                        style: const TextStyle(
-                          color: AppTheme.ink,
-                          fontSize: 13,
-                        ),
-                      ),
                     ],
-                  ],
-                ),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
               AnimatedEntrance(
                 delayMs: 100,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    border: Border.all(color: AppTheme.border),
-                    boxShadow: AppTheme.cardShadow,
-                  ),
+                child: StarkSurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SectionCardHeader(
                         icon: Icons.directions_car_outlined,
                         title: 'Vehicle Assignment',
-                      ),
-                    const SizedBox(height: 12),
-                    if (assigned == null) ...[
-                      const Text(
-                        'This driver is currently unassigned.',
-                        style: TextStyle(
-                          color: AppTheme.mutedInk,
-                          fontSize: 13,
-                        ),
+                        subtitle: 'Active assigned fleet asset',
                       ),
                       const SizedBox(height: 14),
-                      if (driver.statusEnum == DriverStatus.active)
-                        FilledButton.icon(
-                          onPressed: _isMutating ? null : _assignToVehicle,
-                          icon: const Icon(
-                            Icons.directions_car_outlined,
-                            size: 16,
-                          ),
-                          label: const Text('Assign to Vehicle'),
-                        )
-                      else
+                      if (assigned == null) ...[
                         const Text(
-                          'Set driver status to Active to allow vehicle assignment.',
+                          'This driver is currently unassigned.',
                           style: TextStyle(
-                            color: AppTheme.statusWarningText,
-                            fontSize: 12,
+                            color: AppTheme.mutedInk,
+                            fontSize: 13,
                           ),
                         ),
-                    ] else ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  assigned.vehicleNumber,
-                                  style: AppTheme.monoStyle(
-                                    color: AppTheme.ink,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  '${assigned.brand} ${assigned.model}',
-                                  style: const TextStyle(
-                                    color: AppTheme.mutedInk,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
+                        const SizedBox(height: 14),
+                        if (driver.statusEnum == DriverStatus.active)
+                          FilledButton.icon(
+                            onPressed: _isMutating ? null : _assignToVehicle,
+                            icon: const Icon(
+                              Icons.directions_car_outlined,
+                              size: 16,
+                            ),
+                            label: const Text('Assign to Vehicle'),
+                          )
+                        else
+                          const Text(
+                            'Set driver status to Active to allow vehicle assignment.',
+                            style: TextStyle(
+                              color: AppTheme.statusWarningText,
+                              fontSize: 12,
                             ),
                           ),
-                          VehicleStatusBadge(status: assigned.status),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (widget.onOpenVehicle != null)
-                            OutlinedButton.icon(
-                              onPressed: () =>
-                                  widget.onOpenVehicle!(assigned.id),
-                              icon: const Icon(
-                                Icons.open_in_new_rounded,
-                                size: 15,
+                      ] else ...[
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceAlt,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    CodePillBadge(
+                                      label: assigned.vehicleNumber,
+                                      fontSize: 13,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${assigned.brand} ${assigned.model}',
+                                      style: const TextStyle(
+                                        color: AppTheme.mutedInk,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              label: const Text('View Vehicle'),
-                            ),
-                          OutlinedButton.icon(
-                            onPressed: _isMutating ? null : _unassignVehicle,
-                            icon: const Icon(Icons.link_off_rounded, size: 15),
-                            label: const Text('Unassign'),
+                              VehicleStatusBadge(status: assigned.status),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (widget.onOpenVehicle != null)
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    widget.onOpenVehicle!(assigned.id),
+                                icon: const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 15,
+                                ),
+                                label: const Text('View Vehicle'),
+                              ),
+                            OutlinedButton.icon(
+                              onPressed: _isMutating ? null : _unassignVehicle,
+                              icon: const Icon(Icons.link_off_rounded, size: 15),
+                              label: const Text('Unassign'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
                 ),
               ),
             ],
@@ -433,34 +395,59 @@ class _DriverDetailScreenState extends State<DriverDetailScreen> {
 }
 
 class _DetailItem extends StatelessWidget {
-  const _DetailItem({required this.label, required this.value});
+  const _DetailItem({
+    required this.label,
+    required this.value,
+    this.monospace = false,
+    this.tabular = false,
+  });
 
   final String label;
   final String value;
+  final bool monospace;
+  final bool tabular;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppTheme.subtleInk,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+    return Container(
+      constraints: const BoxConstraints(minWidth: 140),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceAlt,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.subtleInk,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.15,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppTheme.ink,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: monospace
+                ? AppTheme.monoStyle(
+                    color: AppTheme.ink,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  )
+                : AppTheme.displayStyle(
+                    color: AppTheme.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.15,
+                    tabularFigures: tabular,
+                  ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -541,16 +528,19 @@ class _SelectVehicleDialogState extends State<_SelectVehicleDialog> {
                       dense: true,
                       selected: selected,
                       selectedTileColor: AppTheme.starkBlueLight,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       title: Text(
                         v.vehicleNumber,
-                        style: const TextStyle(
+                        style: AppTheme.monoStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
                         ),
                       ),
                       subtitle: Text(
                         '${v.brand} ${v.model} • ${v.statusEnum.label}',
-                        style: const TextStyle(fontSize: 11),
+                        style: const TextStyle(fontSize: 11.5),
                       ),
                       onTap: () => setState(() => _selectedId = v.id),
                     );

@@ -136,8 +136,9 @@ class _AssignDriverDialogState extends State<_AssignDriverDialog> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.starkBlueLight,
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppTheme.starkBlueSoft,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.starkBlueLight),
                       ),
                       child: Row(
                         children: [
@@ -152,7 +153,7 @@ class _AssignDriverDialogState extends State<_AssignDriverDialog> {
                               'Current: ${widget.currentDriver!.fullName}',
                               style: const TextStyle(
                                 color: AppTheme.ink,
-                                fontSize: 12,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -167,7 +168,7 @@ class _AssignDriverDialogState extends State<_AssignDriverDialog> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                   ],
                   TextField(
                     controller: _filterController,
@@ -211,7 +212,7 @@ class _AssignDriverDialogState extends State<_AssignDriverDialog> {
                                 selected: isSelected,
                                 selectedTileColor: AppTheme.starkBlueLight,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 leading: Icon(
                                   isSelected
@@ -234,7 +235,7 @@ class _AssignDriverDialogState extends State<_AssignDriverDialog> {
                                       ? '${driver.licenseNumber} • Assigned to ${driver.assignedVehicle!.vehicleNumber}'
                                       : '${driver.licenseNumber} • Available',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 11.5,
                                     color: assignedOther
                                         ? AppTheme.statusWarningText
                                         : AppTheme.mutedInk,

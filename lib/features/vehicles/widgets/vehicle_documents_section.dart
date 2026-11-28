@@ -130,27 +130,21 @@ class VehicleDocumentsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: AppTheme.cardShadow,
-      ),
+    return StarkSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionCardHeader(
             icon: Icons.description_outlined,
             title: 'Vehicle Documents (${docList.documents.length})',
+            subtitle: 'Compliance files and expiry tracking',
             trailing: FilledButton.icon(
               onPressed: isBusy ? null : onUpload,
               icon: const Icon(Icons.upload_file_rounded, size: 16),
               label: const Text('Upload Document'),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -199,130 +193,140 @@ class VehicleDocumentsCard extends StatelessWidget {
               ),
             )
           else
-            Column(
-              children: docList.documents.map((doc) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: AppTheme.border),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                children: docList.documents.map((doc) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceAlt,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.borderSubtle),
                     ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppTheme.starkBlueLight,
-                          borderRadius: BorderRadius.circular(8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: AppTheme.starkBlueLight,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(
+                            doc.isPdf
+                                ? Icons.picture_as_pdf_outlined
+                                : Icons.image_outlined,
+                            size: 19,
+                            color: AppTheme.starkBlue,
+                          ),
                         ),
-                        child: Icon(
-                          doc.isPdf
-                              ? Icons.picture_as_pdf_outlined
-                              : Icons.image_outlined,
-                          size: 18,
-                          color: AppTheme.starkBlue,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  doc.documentType.label,
-                                  style: const TextStyle(
-                                    color: AppTheme.ink,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    doc.documentType.label,
+                                    style: AppTheme.displayStyle(
+                                      color: AppTheme.ink,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                  DocumentExpiryBadge(
+                                    status: doc.expiryStatus,
+                                    daysUntilExpiry: doc.daysUntilExpiry,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${doc.originalFilename} • ${Formatters.fileSize(doc.fileSize)} • Uploaded ${Formatters.displayDateTime(doc.uploadedAt)}',
+                                style: const TextStyle(
+                                  color: AppTheme.mutedInk,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (doc.expiryDate != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    'Expiry Date: ${Formatters.displayDate(doc.expiryDate)}',
+                                    style: const TextStyle(
+                                      color: AppTheme.ink,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                                DocumentExpiryBadge(
-                                  status: doc.expiryStatus,
-                                  daysUntilExpiry: doc.daysUntilExpiry,
+                              if (doc.notes != null && doc.notes!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    doc.notes!,
+                                    style: const TextStyle(
+                                      color: AppTheme.subtleInk,
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ),
-                              ],
+                            ],
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'View document',
+                              icon: const Icon(
+                                Icons.visibility_outlined,
+                                size: 18,
+                                color: AppTheme.starkBlue,
+                              ),
+                              onPressed: isBusy ? null : () => onView(doc),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${doc.originalFilename} • ${Formatters.fileSize(doc.fileSize)} • Uploaded ${Formatters.displayDateTime(doc.uploadedAt)}',
-                              style: const TextStyle(
-                                color: AppTheme.mutedInk,
-                                fontSize: 12,
+                            IconButton(
+                              tooltip: 'Download document',
+                              icon: const Icon(
+                                Icons.download_rounded,
+                                size: 18,
+                                color: AppTheme.ink,
                               ),
+                              onPressed: isBusy ? null : () => onDownload(doc),
                             ),
-                            if (doc.expiryDate != null)
-                              Text(
-                                'Expiry Date: ${Formatters.displayDate(doc.expiryDate)}',
-                                style: const TextStyle(
-                                  color: AppTheme.ink,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                            IconButton(
+                              tooltip: 'Edit document',
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: AppTheme.starkBlue,
                               ),
-                            if (doc.notes != null && doc.notes!.isNotEmpty)
-                              Text(
-                                doc.notes!,
-                                style: const TextStyle(
-                                  color: AppTheme.subtleInk,
-                                  fontSize: 12,
-                                ),
+                              onPressed: isBusy ? null : () => onEdit(doc),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete document',
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: AppTheme.statusDisconnectedText,
                               ),
+                              onPressed: isBusy ? null : () => onDelete(doc),
+                            ),
                           ],
                         ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'View document',
-                            icon: const Icon(
-                              Icons.visibility_outlined,
-                              size: 18,
-                              color: AppTheme.starkBlue,
-                            ),
-                            onPressed: isBusy ? null : () => onView(doc),
-                          ),
-                          IconButton(
-                            tooltip: 'Download document',
-                            icon: const Icon(
-                              Icons.download_rounded,
-                              size: 18,
-                              color: AppTheme.ink,
-                            ),
-                            onPressed: isBusy ? null : () => onDownload(doc),
-                          ),
-                          IconButton(
-                            tooltip: 'Edit document',
-                            icon: const Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: AppTheme.starkBlue,
-                            ),
-                            onPressed: isBusy ? null : () => onEdit(doc),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete document',
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 18,
-                              color: AppTheme.statusDisconnectedText,
-                            ),
-                            onPressed: isBusy ? null : () => onDelete(doc),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
         ],
       ),

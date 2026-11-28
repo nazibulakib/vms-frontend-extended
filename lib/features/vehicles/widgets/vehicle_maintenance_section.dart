@@ -61,29 +61,23 @@ class VehicleMaintenanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        border: Border.all(color: AppTheme.border),
-        boxShadow: AppTheme.cardShadow,
-      ),
+    return StarkSurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionCardHeader(
             icon: Icons.build_circle_outlined,
             title: 'Maintenance History',
+            subtitle: 'Workshop visits, servicing, and total cost',
             trailing: FilledButton.icon(
               onPressed: isBusy ? null : onAdd,
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Log Maintenance'),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
-            spacing: 24,
+            spacing: 12,
             runSpacing: 8,
             children: [
               _MaintenanceStatTile(
@@ -113,102 +107,110 @@ class VehicleMaintenanceCard extends StatelessWidget {
               ),
             )
           else
-            Column(
-              children: history.records.map((rec) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: AppTheme.border),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                children: history.records.map((rec) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceAlt,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.borderSubtle),
                     ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppTheme.statusWarningBg,
-                          borderRadius: BorderRadius.circular(8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: AppTheme.statusWarningBg,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: AppTheme.statusWarningBorder,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.handyman_outlined,
+                            size: 18,
+                            color: AppTheme.statusWarningText,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.handyman_outlined,
-                          size: 18,
-                          color: AppTheme.statusWarningText,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    rec.maintenanceType,
-                                    style: const TextStyle(
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      rec.maintenanceType,
+                                      style: AppTheme.displayStyle(
+                                        color: AppTheme.ink,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    Formatters.currency(rec.cost),
+                                    style: AppTheme.displayStyle(
                                       color: AppTheme.ink,
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 13,
+                                      fontSize: 13.5,
+                                      tabularFigures: true,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${Formatters.displayDate(rec.serviceDate)} • ${rec.vendor}',
+                                style: const TextStyle(
+                                  color: AppTheme.mutedInk,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (rec.notes != null && rec.notes!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Text(
+                                    rec.notes!,
+                                    style: const TextStyle(
+                                      color: AppTheme.subtleInk,
+                                      fontSize: 12,
                                     ),
                                   ),
                                 ),
-                                Text(
-                                  Formatters.currency(rec.cost),
-                                  style: const TextStyle(
-                                    color: AppTheme.ink,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${Formatters.displayDate(rec.serviceDate)} • ${rec.vendor}',
-                              style: const TextStyle(
-                                color: AppTheme.mutedInk,
-                                fontSize: 12,
-                              ),
-                            ),
-                            if (rec.notes != null && rec.notes!.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 3),
-                                child: Text(
-                                  rec.notes!,
-                                  style: const TextStyle(
-                                    color: AppTheme.subtleInk,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Edit record',
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppTheme.starkBlue,
+                        IconButton(
+                          tooltip: 'Edit record',
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: AppTheme.starkBlue,
+                          ),
+                          onPressed: isBusy ? null : () => onEdit(rec),
                         ),
-                        onPressed: isBusy ? null : () => onEdit(rec),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete record',
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: AppTheme.statusDisconnectedText,
+                        IconButton(
+                          tooltip: 'Delete record',
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 18,
+                            color: AppTheme.statusDisconnectedText,
+                          ),
+                          onPressed: isBusy ? null : () => onDelete(rec),
                         ),
-                        onPressed: isBusy ? null : () => onDelete(rec),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
         ],
       ),
@@ -224,27 +226,39 @@ class _MaintenanceStatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppTheme.subtleInk,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+    return Container(
+      constraints: const BoxConstraints(minWidth: 120),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceAlt,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.subtleInk,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.15,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            color: AppTheme.ink,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: AppTheme.displayStyle(
+              color: AppTheme.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.15,
+              tabularFigures: true,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

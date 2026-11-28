@@ -438,4 +438,101 @@ void main() {
     expect(find.text('Enter the phone number.'), findsOneWidget);
     expect(find.text('Enter the license number.'), findsOneWidget);
   });
+
+  testWidgets('Responsive headers and cards render cleanly on mobile width', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    const page = PagedResult<Vehicle>(
+      items: [
+        Vehicle(
+          id: '1',
+          vehicleNumber: 'DHAKA-METRO-GA-11-4821',
+          company: 'Stark Logistics',
+          type: 'Truck',
+          brand: 'Volvo',
+          model: 'FH',
+          status: 'ACTIVE',
+        ),
+      ],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+      hasPrevious: false,
+      sortBy: 'vehicleNumber',
+      sortDir: 'asc',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: VehicleListScreen(
+            result: page,
+            query: const VehicleQuery(),
+            isLoading: false,
+            onQueryChanged: (_) {},
+            onRefresh: () async {},
+            onCreate: () {},
+            onView: (_) {},
+            onEdit: (_) {},
+            onDelete: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vehicle List'), findsOneWidget);
+    expect(find.text('DHAKA-METRO-GA-11-4821'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: DriverListScreen(
+            result: const PagedResult<Driver>(
+              items: [
+                Driver(
+                  id: '1',
+                  fullName: 'Kamal Hasan',
+                  phone: '+8801711000111',
+                  licenseNumber: 'DL-5001',
+                  status: 'ACTIVE',
+                ),
+              ],
+              page: 0,
+              size: 10,
+              totalElements: 1,
+              totalPages: 1,
+              hasNext: false,
+              hasPrevious: false,
+              sortBy: 'fullName',
+              sortDir: 'asc',
+            ),
+            query: const DriverQuery(),
+            isLoading: false,
+            onQueryChanged: (_) {},
+            onRefresh: () async {},
+            onCreate: () {},
+            onView: (_) {},
+            onEdit: (_) {},
+            onDelete: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Drivers'), findsOneWidget);
+    expect(find.text('Kamal Hasan'), findsOneWidget);
+  });
 }

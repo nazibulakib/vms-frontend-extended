@@ -658,6 +658,9 @@ class _SelectVehicleForMaintenanceDialogState
                               final vehicle = filtered[index];
                               return ListTile(
                                 dense: true,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                                 leading: const Icon(
                                   Icons.directions_car_outlined,
                                   color: AppTheme.starkBlue,
@@ -665,14 +668,14 @@ class _SelectVehicleForMaintenanceDialogState
                                 ),
                                 title: Text(
                                   vehicle.vehicleNumber,
-                                  style: const TextStyle(
+                                  style: AppTheme.monoStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 13,
                                   ),
                                 ),
                                 subtitle: Text(
                                   '${vehicle.brand} ${vehicle.model} • ${vehicle.company}',
-                                  style: const TextStyle(fontSize: 11),
+                                  style: const TextStyle(fontSize: 11.5),
                                 ),
                                 trailing: const Icon(
                                   Icons.chevron_right_rounded,
