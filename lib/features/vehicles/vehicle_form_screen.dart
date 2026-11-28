@@ -379,71 +379,71 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 24),
-                if (_saveError != null) ...[
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.statusDisconnectedBg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: AppTheme.statusDisconnectedBorder,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _saveError!,
-                          style: const TextStyle(
-                            color: AppTheme.statusDisconnectedText,
-                            fontSize: 12,
-                          ),
-                        ),
-                        if (_saveTimedOut) ...[
-                          const SizedBox(height: 6),
-                          TextButton(
-                            onPressed: _isSaving ? null : _save,
-                            child: const Text('Try again'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-                if (_isSaving) ...[
-                  const ServerRequestProgress(),
-                  const SizedBox(height: 16),
-                ],
-                SizedBox(
-                  height: 44,
-                  child: FilledButton(
-                    onPressed: _isSaving ? null : _save,
-                    child: _isSaving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Save',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
-                ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 20),
         _buildDocumentsSection(),
+        const SizedBox(height: 20),
+        if (_saveError != null) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.statusDisconnectedBg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: AppTheme.statusDisconnectedBorder,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _saveError!,
+                  style: const TextStyle(
+                    color: AppTheme.statusDisconnectedText,
+                    fontSize: 12,
+                  ),
+                ),
+                if (_saveTimedOut) ...[
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: _isSaving ? null : _save,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (_isSaving) ...[
+          const ServerRequestProgress(),
+          const SizedBox(height: 16),
+        ],
+        SizedBox(
+          height: 44,
+          child: FilledButton(
+            onPressed: _isSaving ? null : _save,
+            child: _isSaving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text(
+                    'Save',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+          ),
+        ),
       ],
     );
 
