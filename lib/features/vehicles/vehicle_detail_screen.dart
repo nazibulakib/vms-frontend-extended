@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:vms_frontend/core/theme/app_theme.dart';
-import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/features/drivers/data/driver_repository.dart';
 import 'package:vms_frontend/features/vehicles/data/vehicle_repository.dart';
 import 'package:vms_frontend/features/vehicles/maintenance_record.dart';
@@ -13,17 +12,54 @@ import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_section.dart';
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
-import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
-import 'package:vms_frontend/shared/widgets/modern_motion.dart';
+import 'package:vms_frontend/shared/widgets/floating_toast.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
+import 'package:vms_frontend/shared/widgets/skeleton_loaders.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
-class VehicleDetailScreen extends StatefulWidget {
+/// Slide-over right-side inspector wrapper sharing full vehicle detail logic.
+class VehicleDetailInspector extends StatelessWidget {
+  const VehicleDetailInspector({
+    super.key,
+    required this.vehicleId,
+    required this.vehicleRepository,
+    this.driverRepository,
+    required this.onEditVehicle,
+    required this.onDeleteVehicle,
+    this.onOpenDriver,
+    this.onChanged,
+  });
+
+  final String vehicleId;
+  final VehicleRepository vehicleRepository;
+  final DriverRepository? driverRepository;
+  final Future<Vehicle?> Function(Vehicle vehicle) onEditVehicle;
+  final Future<bool> Function(Vehicle vehicle) onDeleteVehicle;
+  final ValueChanged<String>? onOpenDriver;
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _VehicleDetailBody(
+      vehicleId: vehicleId,
+      vehicleRepository: vehicleRepository,
+      driverRepository: driverRepository,
+      onEditVehicle: onEditVehicle,
+      onDeleteVehicle: onDeleteVehicle,
+      onOpenDriver: onOpenDriver,
+      onChanged: onChanged,
+      inDrawer: true,
+    );
+  }
+}
+
+class VehicleDetailScreen extends StatelessWidget {
   const VehicleDetailScreen({
     super.key,
     required this.vehicleId,
     required this.vehicleRepository,
-    required this.driverRepository,
+    this.driverRepository,
     required this.onEditVehicle,
     required this.onDeleteVehicle,
     this.onOpenDriver,
@@ -33,7 +69,7 @@ class VehicleDetailScreen extends StatefulWidget {
 
   final String vehicleId;
   final VehicleRepository vehicleRepository;
-  final DriverRepository driverRepository;
+  final DriverRepository? driverRepository;
   final Future<Vehicle?> Function(Vehicle vehicle) onEditVehicle;
   final Future<bool> Function(Vehicle vehicle) onDeleteVehicle;
   final ValueChanged<String>? onOpenDriver;
@@ -41,10 +77,56 @@ class VehicleDetailScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigateTab;
 
   @override
-  State<VehicleDetailScreen> createState() => _VehicleDetailScreenState();
+  Widget build(BuildContext context) {
+    return StarkShellScaffold(
+      selectedTabIndex: 1,
+      headerTitle: 'Vehicles / Detail',
+      backLabel: 'Back to vehicles',
+      onBack: () => Navigator.of(context).pop(),
+      onTabSelected: (index) {
+        Navigator.of(context).pop();
+        onNavigateTab?.call(index);
+      },
+      body: _VehicleDetailBody(
+        vehicleId: vehicleId,
+        vehicleRepository: vehicleRepository,
+        driverRepository: driverRepository,
+        onEditVehicle: onEditVehicle,
+        onDeleteVehicle: onDeleteVehicle,
+        onOpenDriver: onOpenDriver,
+        onChanged: onChanged,
+        inDrawer: false,
+      ),
+    );
+  }
 }
 
-class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
+class _VehicleDetailBody extends StatefulWidget {
+  const _VehicleDetailBody({
+    required this.vehicleId,
+    required this.vehicleRepository,
+    this.driverRepository,
+    required this.onEditVehicle,
+    required this.onDeleteVehicle,
+    this.onOpenDriver,
+    this.onChanged,
+    required this.inDrawer,
+  });
+
+  final String vehicleId;
+  final VehicleRepository vehicleRepository;
+  final DriverRepository? driverRepository;
+  final Future<Vehicle?> Function(Vehicle vehicle) onEditVehicle;
+  final Future<bool> Function(Vehicle vehicle) onDeleteVehicle;
+  final ValueChanged<String>? onOpenDriver;
+  final VoidCallback? onChanged;
+  final bool inDrawer;
+
+  @override
+  State<_VehicleDetailBody> createState() => _VehicleDetailBodyState();
+}
+
+class _VehicleDetailBodyState extends State<_VehicleDetailBody> {
   Vehicle? _vehicle;
   VehicleDocumentList? _documents;
   MaintenanceHistory? _maintenance;
@@ -58,13 +140,15 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
     unawaited(_loadAll());
   }
 
-  Future<void> _loadAll() async {
-    setState(() {
-      _isLoading = true;
-      _loadError = null;
-    });
+  Future<void> _loadAll({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+    }
     try {
-      final results = await Future.wait<dynamic>([
+      final results = await Future.wait([
         widget.vehicleRepository.getVehicle(widget.vehicleId),
         widget.vehicleRepository.listDocuments(widget.vehicleId),
         widget.vehicleRepository.getMaintenanceHistory(widget.vehicleId),
@@ -87,131 +171,67 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
     }
   }
 
-  Future<void> _changeStatus(VehicleStatus newStatus) async {
-    final vehicle = _vehicle;
-    if (vehicle == null || vehicle.statusEnum == newStatus) return;
-    setState(() => _isMutating = true);
-    try {
-      final updated = await widget.vehicleRepository.updateVehicleStatus(
-        vehicle.id,
-        newStatus,
-      );
-      if (!mounted) return;
-      setState(() {
-        _vehicle = updated;
-        _isMutating = false;
-      });
-      widget.onChanged?.call();
-      _showSnack('Status updated to ${newStatus.label}.');
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _isMutating = false);
-      _showSnack(error.toString());
-    }
+  void _notifyParent() {
+    widget.onChanged?.call();
   }
 
-  Future<void> _assignDriverDialog() async {
+  Future<void> _assignDriver() async {
     final vehicle = _vehicle;
-    if (vehicle == null) return;
+    final driverRepo = widget.driverRepository;
+    if (vehicle == null || driverRepo == null) return;
     final result = await showAssignDriverDialog(
       context,
-      driverRepository: widget.driverRepository,
+      driverRepository: driverRepo,
       vehicleNumber: vehicle.vehicleNumber,
       currentDriver: vehicle.driver,
     );
     if (result == null || !mounted) return;
-    if (result is UnassignDriverResult) {
-      await _unassignDriver();
-      return;
-    }
-    final selectedDriverId = (result as AssignDriverSelection).driverId;
 
     setState(() => _isMutating = true);
     try {
-      final updated = await widget.vehicleRepository.assignDriver(
-        vehicle.id,
-        selectedDriverId,
-      );
-      if (!mounted) return;
-      setState(() {
-        _vehicle = updated;
-        _isMutating = false;
-      });
-      widget.onChanged?.call();
-      _showSnack('Driver assigned to ${vehicle.vehicleNumber}.');
+      if (result is UnassignDriverResult) {
+        await widget.vehicleRepository.unassignDriver(vehicle.id);
+        await _loadAll(silent: true);
+        _notifyParent();
+        if (mounted) FloatingToast.info(context, 'Driver unassigned.');
+      } else if (result is AssignDriverSelection) {
+        await widget.vehicleRepository.assignDriver(vehicle.id, result.driverId);
+        await _loadAll(silent: true);
+        _notifyParent();
+        if (mounted) {
+          FloatingToast.success(context, 'Driver assigned to vehicle.');
+        }
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _isMutating = false);
-      _showSnack(error.toString());
+      FloatingToast.error(context, error.toString());
     }
   }
 
-  Future<void> _unassignDriver() async {
-    final vehicle = _vehicle;
-    if (vehicle?.driver == null) return;
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Unassign driver?',
-      message:
-          'Remove ${vehicle!.driver!.fullName} from vehicle ${vehicle.vehicleNumber}?',
-      confirmLabel: 'Unassign driver',
-      destructive: false,
-    );
-    if (!confirmed || !mounted) return;
-
-    setState(() => _isMutating = true);
-    try {
-      final updated = await widget.vehicleRepository.unassignDriver(vehicle.id);
-      if (!mounted) return;
-      setState(() {
-        _vehicle = updated;
-        _isMutating = false;
-      });
-      widget.onChanged?.call();
-      _showSnack('Driver unassigned.');
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _isMutating = false);
-      _showSnack(error.toString());
-    }
-  }
-
-  Future<void> _openDocumentDialog([VehicleDocument? existing]) async {
-    final vehicle = _vehicle;
-    if (vehicle == null) return;
+  Future<void> _uploadDocument() async {
     final saved = await showExistingDocumentDialog(
       context,
-      vehicleId: vehicle.id,
+      vehicleId: widget.vehicleId,
       vehicleRepository: widget.vehicleRepository,
-      existingDocument: existing,
     );
-    if (saved == true && mounted) {
-      await _loadAll();
-      widget.onChanged?.call();
-      _showSnack(existing == null ? 'Document uploaded.' : 'Document updated.');
-    }
+    if (saved != true || !mounted) return;
+    await _loadAll(silent: true);
+    _notifyParent();
+    if (mounted) FloatingToast.success(context, 'Document uploaded.');
   }
 
-  Future<void> _viewOrDownloadDocument(
-    VehicleDocument doc, {
-    required bool forceDownload,
-  }) async {
-    setState(() => _isMutating = true);
-    try {
-      await viewOrDownloadVehicleDocument(
-        context,
-        vehicleRepository: widget.vehicleRepository,
-        vehicleId: widget.vehicleId,
-        document: doc,
-        forceDownload: forceDownload,
-      );
-      if (!mounted) return;
-      setState(() => _isMutating = false);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _isMutating = false);
-      _showSnack(error.toString());
-    }
+  Future<void> _editDocument(VehicleDocument doc) async {
+    final saved = await showExistingDocumentDialog(
+      context,
+      vehicleId: widget.vehicleId,
+      vehicleRepository: widget.vehicleRepository,
+      existingDocument: doc,
+    );
+    if (saved != true || !mounted) return;
+    await _loadAll(silent: true);
+    _notifyParent();
+    if (mounted) FloatingToast.success(context, 'Document updated.');
   }
 
   Future<void> _deleteDocument(VehicleDocument doc) async {
@@ -220,51 +240,59 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       title: 'Delete document?',
       message:
           'Permanently delete ${doc.originalFilename} (${doc.documentType.label})?',
-      confirmLabel: 'Delete document',
+      confirmLabel: 'Delete',
     );
     if (!confirmed || !mounted) return;
 
     setState(() => _isMutating = true);
     try {
       await widget.vehicleRepository.deleteDocument(widget.vehicleId, doc.id);
-      if (!mounted) return;
-      await _loadAll();
-      widget.onChanged?.call();
-      _showSnack('Document deleted.');
+      await _loadAll(silent: true);
+      _notifyParent();
+      if (mounted) FloatingToast.info(context, 'Document deleted.');
     } catch (error) {
       if (!mounted) return;
       setState(() => _isMutating = false);
-      _showSnack(error.toString());
+      FloatingToast.error(context, error.toString());
     }
   }
 
-  Future<void> _openMaintenanceDialog([MaintenanceRecord? existing]) async {
-    final vehicle = _vehicle;
-    if (vehicle == null) return;
+  Future<void> _addMaintenance() async {
     final saved = await showMaintenanceRecordDialog(
       context,
-      vehicleId: vehicle.id,
+      vehicleId: widget.vehicleId,
+      vehicleRepository: widget.vehicleRepository,
+    );
+    if (saved != true || !mounted) return;
+    await _loadAll(silent: true);
+    _notifyParent();
+    if (mounted) {
+      FloatingToast.success(context, 'Maintenance record created.');
+    }
+  }
+
+  Future<void> _editMaintenance(MaintenanceRecord existing) async {
+    final saved = await showMaintenanceRecordDialog(
+      context,
+      vehicleId: widget.vehicleId,
       vehicleRepository: widget.vehicleRepository,
       existing: existing,
     );
-    if (saved == true && mounted) {
-      await _loadAll();
-      widget.onChanged?.call();
-      _showSnack(
-        existing == null
-            ? 'Maintenance record logged.'
-            : 'Maintenance record updated.',
-      );
+    if (saved != true || !mounted) return;
+    await _loadAll(silent: true);
+    _notifyParent();
+    if (mounted) {
+      FloatingToast.success(context, 'Maintenance record updated.');
     }
   }
 
-  Future<void> _deleteMaintenanceRecord(MaintenanceRecord record) async {
+  Future<void> _deleteMaintenance(MaintenanceRecord record) async {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete maintenance record?',
       message:
-          'Remove ${record.maintenanceType} (${Formatters.displayDate(record.serviceDate)}) from service history?',
-      confirmLabel: 'Delete record',
+          'Remove the ${record.maintenanceType} record from ${record.vendor}?',
+      confirmLabel: 'Delete',
     );
     if (!confirmed || !mounted) return;
 
@@ -274,373 +302,472 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
         widget.vehicleId,
         record.id,
       );
-      if (!mounted) return;
-      await _loadAll();
-      widget.onChanged?.call();
-      _showSnack('Maintenance record deleted.');
+      await _loadAll(silent: true);
+      _notifyParent();
+      if (mounted) FloatingToast.info(context, 'Maintenance record deleted.');
     } catch (error) {
       if (!mounted) return;
       setState(() => _isMutating = false);
-      _showSnack(error.toString());
+      FloatingToast.error(context, error.toString());
     }
   }
 
-  void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+  Future<void> _openDocument(
+    VehicleDocument doc, {
+    required bool download,
+  }) async {
+    try {
+      await viewOrDownloadVehicleDocument(
+        context,
+        vehicleRepository: widget.vehicleRepository,
+        vehicleId: widget.vehicleId,
+        document: doc,
+        forceDownload: download,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      FloatingToast.error(context, error.toString());
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final width = MediaQuery.sizeOf(context).width;
-    final padding = width < 600 ? 16.0 : 28.0;
+    final padding = widget.inDrawer ? 20.0 : (width < 600 ? 16.0 : 28.0);
 
-    Widget content;
     if (_isLoading) {
-      content = const LoadingIndicator(message: 'Loading vehicle details…');
-    } else if (_loadError != null || _vehicle == null) {
-      content = ErrorView(
-        title: 'Could not load vehicle details',
-        message: _loadError ?? 'Vehicle not found.',
-        onRetry: _loadAll,
-      );
-    } else {
-      final vehicle = _vehicle!;
-      final docs = _documents!;
-      final maint = _maintenance!;
+      return const DetailInspectorSkeleton();
+    }
 
-      content = Stack(
+    if (_loadError != null || _vehicle == null) {
+      return Column(
         children: [
-          ListView(
-            padding: EdgeInsets.all(padding),
-            children: [
-              AnimatedEntrance(delayMs: 0, child: _buildHeader(vehicle)),
-              const SizedBox(height: 20),
-              AnimatedEntrance(
-                delayMs: 50,
-                child: width >= 960
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 5, child: _buildOverviewCard(vehicle)),
-                          const SizedBox(width: 20),
-                          Expanded(flex: 4, child: _buildDriverCard(vehicle)),
-                        ],
-                      )
-                    : Column(
-                        children: [
-                          _buildOverviewCard(vehicle),
-                          const SizedBox(height: 16),
-                          _buildDriverCard(vehicle),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 20),
-              AnimatedEntrance(
-                delayMs: 100,
-                child: VehicleDocumentsCard(
-                  docList: docs,
-                  isBusy: _isMutating,
-                  onUpload: () => unawaited(_openDocumentDialog()),
-                  onView: (doc) => unawaited(
-                    _viewOrDownloadDocument(doc, forceDownload: false),
-                  ),
-                  onDownload: (doc) => unawaited(
-                    _viewOrDownloadDocument(doc, forceDownload: true),
-                  ),
-                  onEdit: (doc) => unawaited(_openDocumentDialog(doc)),
-                  onDelete: (doc) => unawaited(_deleteDocument(doc)),
-                ),
-              ),
-              const SizedBox(height: 20),
-              AnimatedEntrance(
-                delayMs: 150,
-                child: VehicleMaintenanceCard(
-                  history: maint,
-                  isBusy: _isMutating,
-                  onAdd: () => unawaited(_openMaintenanceDialog()),
-                  onEdit: (rec) => unawaited(_openMaintenanceDialog(rec)),
-                  onDelete: (rec) => unawaited(_deleteMaintenanceRecord(rec)),
-                ),
-              ),
-            ],
-          ),
-          if (_isMutating)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(minHeight: 3),
+          if (widget.inDrawer) _buildDrawerCloseBar(context, title: 'Vehicle'),
+          Expanded(
+            child: ErrorView(
+              title: 'Could not load vehicle details',
+              message: _loadError ?? 'Vehicle not found.',
+              onRetry: _loadAll,
             ),
+          ),
         ],
       );
     }
 
-    return StarkShellScaffold(
-      selectedTabIndex: 1,
-      headerTitle: _vehicle != null ? 'Vehicles / Details' : 'Vehicle Details',
-      body: content,
-      backLabel: 'Back to vehicles',
-      onBack: () => Navigator.of(context).pop(),
-      onTabSelected: (index) {
-        Navigator.of(context).pop();
-        widget.onNavigateTab?.call(index);
-      },
-    );
-  }
-
-  Widget _buildHeader(Vehicle vehicle) {
-    return ResponsivePageHeader(
-      title: vehicle.vehicleNumber,
-      isMonospaceTitle: true,
-      subtitle:
-          '${vehicle.brand} ${vehicle.model} • ${vehicle.type} • ${vehicle.company}',
-      onBack: () => Navigator.of(context).pop(),
-      backTooltip: 'Back to vehicles',
-      badges: [
-        VehicleStatusBadge(status: vehicle.status),
-        VehicleExpiryBadge(
-          expiryStatus: vehicle.expiryEnum,
+    final vehicle = _vehicle!;
+    final docs =
+        _documents ??
+        VehicleDocumentList(
+          vehicleId: vehicle.id,
+          expiringSoonDays: 30,
           expiredCount: vehicle.expiredDocumentsCount,
           expiringSoonCount: vehicle.expiringSoonDocumentsCount,
-        ),
-      ],
-      actions: [
-        OutlinedButton.icon(
-          onPressed: () async {
-            await widget.onEditVehicle(vehicle);
-            if (mounted) {
-              await _loadAll();
-            }
-          },
-          icon: const Icon(Icons.edit_outlined, size: 16),
-          label: const Text('Edit'),
-        ),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppTheme.statusDisconnectedText,
-            side: const BorderSide(
-              color: AppTheme.statusDisconnectedBorder,
+          validCount: 0,
+          noExpiryCount: 0,
+          documents: const [],
+        );
+    final history =
+        _maintenance ??
+        MaintenanceHistory(
+          vehicleId: vehicle.id,
+          totalRecords: 0,
+          totalCost: 0,
+          records: const [],
+        );
+
+    final bodyContent = Stack(
+      children: [
+        ListView(
+          padding: EdgeInsets.all(padding),
+          children: [
+            if (!widget.inDrawer) ...[
+              StaggeredEntrance(
+                delayMs: 0,
+                child: ResponsivePageHeader(
+                  title: vehicle.vehicleNumber,
+                  subtitle:
+                      '${vehicle.company} • ${vehicle.brand} ${vehicle.model}',
+                  onBack: () => Navigator.of(context).pop(),
+                  backTooltip: 'Back to vehicles',
+                  badges: [
+                    VehicleStatusBadge(status: vehicle.status),
+                    VehicleExpiryBadge(
+                      expiryStatus: vehicle.expiryStatus,
+                      expiredCount: docs.expiredCount,
+                      expiringSoonCount: docs.expiringSoonCount,
+                    ),
+                  ],
+                  actions: _buildActionButtons(context, vehicle),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+            StaggeredEntrance(
+              delayMs: 40,
+              child: _VehicleSummaryCard(
+                vehicle: vehicle,
+                onAssignDriver: _isMutating || widget.driverRepository == null
+                    ? null
+                    : _assignDriver,
+                onOpenDriver:
+                    widget.onOpenDriver != null && vehicle.driver != null
+                    ? () {
+                        if (widget.inDrawer) {
+                          Navigator.of(context).pop();
+                        }
+                        widget.onOpenDriver!(vehicle.driver!.id);
+                      }
+                    : null,
+              ),
             ),
-          ),
-          onPressed: () async {
-            final navigator = Navigator.of(context);
-            final deleted = await widget.onDeleteVehicle(vehicle);
-            if (deleted && mounted) {
-              navigator.pop();
-            }
-          },
-          icon: const Icon(Icons.delete_outline_rounded, size: 16),
-          label: const Text('Delete'),
+            const SizedBox(height: 18),
+            StaggeredEntrance(
+              delayMs: 90,
+              child: VehicleDocumentsCard(
+                docList: docs,
+                isBusy: _isMutating,
+                onUpload: _uploadDocument,
+                onView: (d) => _openDocument(d, download: false),
+                onDownload: (d) => _openDocument(d, download: true),
+                onEdit: _editDocument,
+                onDelete: _deleteDocument,
+              ),
+            ),
+            const SizedBox(height: 18),
+            StaggeredEntrance(
+              delayMs: 140,
+              child: VehicleMaintenanceCard(
+                history: history,
+                isBusy: _isMutating,
+                onAdd: _addMaintenance,
+                onEdit: _editMaintenance,
+                onDelete: _deleteMaintenance,
+              ),
+            ),
+          ],
         ),
+        if (_isMutating)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(minHeight: 3),
+          ),
+      ],
+    );
+
+    if (!widget.inDrawer) return bodyContent;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DrawerInspectorHeader(
+          eyebrow: 'VEHICLE INSPECTOR',
+          title: vehicle.vehicleNumber,
+          subtitle: '${vehicle.company} • ${vehicle.brand} ${vehicle.model}',
+          badges: [
+            VehicleStatusBadge(status: vehicle.status),
+            VehicleExpiryBadge(
+              expiryStatus: vehicle.expiryStatus,
+              expiredCount: docs.expiredCount,
+              expiringSoonCount: docs.expiringSoonCount,
+            ),
+          ],
+          actions: _buildActionButtons(context, vehicle),
+          onClose: () => Navigator.of(context).pop(),
+        ),
+        Divider(color: p.border, height: 1),
+        Expanded(child: bodyContent),
       ],
     );
   }
 
-  Widget _buildOverviewCard(Vehicle vehicle) {
-    return StarkSurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildDrawerCloseBar(BuildContext context, {required String title}) {
+    final p = context.stark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(
+        color: p.surfaceNested,
+        border: Border(bottom: BorderSide(color: p.border)),
+      ),
+      child: Row(
         children: [
-          const SectionCardHeader(
-            icon: Icons.directions_car_outlined,
-            title: 'Vehicle Overview & Status',
-            subtitle: 'Asset specification and readiness',
+          Text(
+            title,
+            style: StarkTokens.displayStyle(color: p.ink, fontSize: 16),
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _InfoTile(label: 'Company', value: vehicle.company),
-              _InfoTile(label: 'Type', value: vehicle.type),
-              _InfoTile(label: 'Brand', value: vehicle.brand),
-              _InfoTile(label: 'Model', value: vehicle.model),
-            ],
-          ),
-          const SizedBox(height: 18),
-          const Divider(),
-          const SizedBox(height: 14),
-          const Text(
-            'Operational Status',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.mutedInk,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: VehicleStatus.values.map((status) {
-              final selected = vehicle.statusEnum == status;
-              return ChoiceChip(
-                label: Text(status.label),
-                selected: selected,
-                selectedColor: AppTheme.starkBlueLight,
-                side: BorderSide(
-                  color: selected ? AppTheme.starkBlue : AppTheme.border,
-                ),
-                labelStyle: TextStyle(
-                  color: selected ? AppTheme.starkBlueDark : AppTheme.mutedInk,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12.5,
-                ),
-                onSelected: _isMutating ? null : (_) => _changeStatus(status),
-              );
-            }).toList(),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Close inspector',
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close_rounded, size: 19),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDriverCard(Vehicle vehicle) {
-    final driver = vehicle.driver;
-    return StarkSurfaceCard(
+  List<Widget> _buildActionButtons(BuildContext context, Vehicle vehicle) {
+    final p = context.stark;
+    return [
+      OutlinedButton.icon(
+        onPressed: () async {
+          final updated = await widget.onEditVehicle(vehicle);
+          if (updated != null && mounted) {
+            await _loadAll(silent: true);
+          }
+        },
+        icon: const Icon(Icons.edit_outlined, size: 16),
+        label: const Text('Edit'),
+      ),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: p.danger,
+          side: BorderSide(color: p.dangerBorder),
+        ),
+        onPressed: () async {
+          final navigator = Navigator.of(context);
+          final deleted = await widget.onDeleteVehicle(vehicle);
+          if (deleted && mounted) {
+            navigator.pop();
+          }
+        },
+        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+        label: const Text('Delete'),
+      ),
+    ];
+  }
+}
+
+class _DrawerInspectorHeader extends StatelessWidget {
+  const _DrawerInspectorHeader({
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.badges,
+    required this.actions,
+    required this.onClose,
+  });
+
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+  final List<Widget> badges;
+  final List<Widget> actions;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.stark;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+      color: p.surfaceNested,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionCardHeader(
-            icon: Icons.badge_outlined,
-            title: 'Assigned Driver',
-            subtitle: 'Current operator allocation',
-            trailing: driver != null
-                ? TextButton(
-                    onPressed: _isMutating ? null : _assignDriverDialog,
-                    child: const Text('Change'),
-                  )
-                : null,
-          ),
-          const SizedBox(height: 14),
-          if (driver == null) ...[
-            const Text(
-              'No driver is currently assigned to this vehicle.',
-              style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: _isMutating ? null : _assignDriverDialog,
-              icon: const Icon(Icons.person_add_outlined, size: 16),
-              label: const Text('Assign Driver'),
-            ),
-          ] else ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceAlt,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppTheme.borderSubtle),
+          Row(
+            children: [
+              Text(
+                eyebrow,
+                style: StarkTokens.sectionEyebrowStyle(p.subtleInk),
               ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: AppTheme.starkBlueLight,
-                    child: Text(
-                      driver.fullName.isNotEmpty
-                          ? driver.fullName[0].toUpperCase()
-                          : 'D',
-                      style: AppTheme.displayStyle(
-                        color: AppTheme.starkBlue,
-                        fontSize: 16,
+              const Spacer(),
+              IconButton(
+                tooltip: 'Close inspector',
+                onPressed: onClose,
+                icon: Icon(Icons.close_rounded, size: 18, color: p.mutedInk),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: StarkTokens.displayStyle(
+                        color: p.ink,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          driver.fullName,
-                          style: AppTheme.displayStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${driver.licenseNumber} • ${driver.phone}',
-                          style: AppTheme.monoStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: AppTheme.mutedInk,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(color: p.mutedInk, fontSize: 12.5),
                     ),
-                  ),
-                  DriverStatusBadge(status: driver.status),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (widget.onOpenDriver != null)
-                  OutlinedButton.icon(
-                    onPressed: () => widget.onOpenDriver!(driver.id),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                    label: const Text('Driver Profile'),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: _isMutating ? null : _unassignDriver,
-                  icon: const Icon(Icons.link_off_rounded, size: 15),
-                  label: const Text('Unassign'),
+                  ],
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: badges,
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: actions),
         ],
       ),
     );
   }
 }
 
-class _InfoTile extends StatelessWidget {
-  const _InfoTile({required this.label, required this.value});
+class _VehicleSummaryCard extends StatelessWidget {
+  const _VehicleSummaryCard({
+    required this.vehicle,
+    this.onAssignDriver,
+    this.onOpenDriver,
+  });
 
-  final String label;
-  final String value;
+  final Vehicle vehicle;
+  final VoidCallback? onAssignDriver;
+  final VoidCallback? onOpenDriver;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
+    final driver = vehicle.driver;
+    return StarkSurfaceCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionCardHeader(
+            icon: Icons.directions_car_outlined,
+            title: 'Vehicle Specifications',
+            subtitle: 'Asset registration and operator allocation',
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _SpecTile(
+                label: 'PLATE NUMBER',
+                value: vehicle.vehicleNumber,
+                monospace: true,
+              ),
+              _SpecTile(label: 'COMPANY', value: vehicle.company),
+              _SpecTile(label: 'TYPE', value: vehicle.type),
+              _SpecTile(label: 'BRAND', value: vehicle.brand),
+              _SpecTile(label: 'MODEL', value: vehicle.model),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Divider(color: p.borderSubtle, height: 1),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: driver != null ? p.primarySoft : p.surfaceNested,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.badge_outlined,
+                  color: driver != null ? p.primary : p.subtleInk,
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  onTap: onOpenDriver,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ASSIGNED DRIVER',
+                          style: StarkTokens.sectionEyebrowStyle(p.subtleInk),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          driver == null
+                              ? 'No driver assigned'
+                              : '${driver.fullName} • ${driver.phone} (${driver.licenseNumber})',
+                          style: TextStyle(
+                            color: driver == null
+                                ? p.mutedInk
+                                : (onOpenDriver != null ? p.primary : p.ink),
+                            fontSize: 13,
+                            fontWeight: driver == null
+                                ? FontWeight.w500
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (onAssignDriver != null)
+                OutlinedButton(
+                  onPressed: onAssignDriver,
+                  child: Text(driver == null ? 'Assign Driver' : 'Change'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SpecTile extends StatelessWidget {
+  const _SpecTile({
+    required this.label,
+    required this.value,
+    this.monospace = false,
+  });
+
+  final String label;
+  final String value;
+  final bool monospace;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.stark;
     return Container(
-      constraints: const BoxConstraints(minWidth: 116),
+      constraints: const BoxConstraints(minWidth: 136),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceAlt,
+        color: p.surfaceNested,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.borderSubtle),
+        border: Border.all(color: p.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppTheme.subtleInk,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.15,
-            ),
-          ),
-          const SizedBox(height: 3),
+          Text(label, style: StarkTokens.sectionEyebrowStyle(p.subtleInk)),
+          const SizedBox(height: 4),
           Text(
             value,
-            style: AppTheme.displayStyle(
-              color: AppTheme.ink,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.15,
-            ),
+            style: monospace
+                ? StarkTokens.monoStyle(
+                    color: p.ink,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  )
+                : StarkTokens.displayStyle(
+                    color: p.ink,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
           ),
         ],
       ),

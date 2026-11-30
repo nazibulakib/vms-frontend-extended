@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:vms_frontend/core/theme/design_tokens.dart';
 import 'package:vms_frontend/shared/widgets/server_request_progress.dart';
 
-/// Reusable centralized loading indicator widget.
+/// Reusable centralized loading state widget.
 class LoadingIndicator extends StatelessWidget {
   final String? message;
 
@@ -9,6 +10,7 @@ class LoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -16,7 +18,14 @@ class LoadingIndicator extends StatelessWidget {
           const ServerRequestProgress(),
           if (message != null) ...[
             const SizedBox(height: 16),
-            Text(message!, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              message!,
+              style: TextStyle(
+                color: p.mutedInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ],
       ),

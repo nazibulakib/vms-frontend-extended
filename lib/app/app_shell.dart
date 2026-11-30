@@ -23,8 +23,11 @@ import 'package:vms_frontend/features/vehicles/widgets/assign_driver_dialog.dart
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_section.dart';
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
-import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/floating_toast.dart';
+import 'package:vms_frontend/shared/widgets/inspector_drawer.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
 import 'package:vms_frontend/shared/widgets/server_request_progress.dart';
+import 'package:vms_frontend/shared/widgets/skeleton_loaders.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 
 class AppShell extends StatefulWidget {
@@ -185,7 +188,7 @@ class _AppShellState extends State<AppShell> {
 
   Future<Vehicle?> _openVehicleForm({Vehicle? vehicle}) async {
     final result = await Navigator.of(context).push<dynamic>(
-      MaterialPageRoute<dynamic>(
+      SmoothRouteTransition<dynamic>(
         builder: (_) => VehicleFormScreen(
           vehicle: vehicle,
           vehicleRepository: _vehicleRepository,
@@ -214,14 +217,11 @@ class _AppShellState extends State<AppShell> {
     }
     if (result is Vehicle) {
       _refreshActiveAndDashboard();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            vehicle == null
-                ? 'Vehicle registered successfully.'
-                : 'Vehicle updated successfully.',
-          ),
-        ),
+      FloatingToast.success(
+        context,
+        vehicle == null
+            ? 'Vehicle registered successfully.'
+            : 'Vehicle updated successfully.',
       );
       return result;
     }
@@ -243,16 +243,12 @@ class _AppShellState extends State<AppShell> {
       if (!mounted) return false;
       setState(() => _isMutating = false);
       _refreshActiveAndDashboard();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vehicle deleted successfully.')),
-      );
+      FloatingToast.info(context, 'Vehicle deleted successfully.');
       return true;
     } catch (error) {
       if (!mounted) return false;
       setState(() => _isMutating = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      FloatingToast.error(context, error.toString());
       return false;
     }
   }
@@ -273,28 +269,24 @@ class _AppShellState extends State<AppShell> {
         if (!mounted) return;
         setState(() => _isMutating = false);
         _refreshActiveAndDashboard();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Driver unassigned from ${vehicle.vehicleNumber}.'),
-          ),
+        FloatingToast.info(
+          context,
+          'Driver unassigned from ${vehicle.vehicleNumber}.',
         );
       } else if (result is AssignDriverSelection) {
         await _vehicleRepository.assignDriver(vehicle.id, result.driverId);
         if (!mounted) return;
         setState(() => _isMutating = false);
         _refreshActiveAndDashboard();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Driver assigned to ${vehicle.vehicleNumber}.'),
-          ),
+        FloatingToast.success(
+          context,
+          'Driver assigned to ${vehicle.vehicleNumber}.',
         );
       }
     } catch (error) {
       if (!mounted) return;
       setState(() => _isMutating = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      FloatingToast.error(context, error.toString());
     }
   }
 
@@ -319,9 +311,13 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _openVehicleDetail(String vehicleId) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => VehicleDetailScreen(
+    final useDrawer = MediaQuery.sizeOf(context).width >= 760;
+    if (useDrawer) {
+      await showInspectorDrawer<void>(
+        context,
+        width: 520,
+        barrierLabel: 'Close vehicle inspector',
+        builder: (_) => VehicleDetailInspector(
           vehicleId: vehicleId,
           vehicleRepository: _vehicleRepository,
           driverRepository: _driverRepository,
@@ -329,16 +325,30 @@ class _AppShellState extends State<AppShell> {
           onDeleteVehicle: _deleteVehicle,
           onOpenDriver: _openDriverDetail,
           onChanged: _refreshActiveAndDashboard,
-          onNavigateTab: _selectTab,
         ),
-      ),
-    );
+      );
+    } else {
+      await Navigator.of(context).push<void>(
+        SmoothRouteTransition<void>(
+          builder: (_) => VehicleDetailScreen(
+            vehicleId: vehicleId,
+            vehicleRepository: _vehicleRepository,
+            driverRepository: _driverRepository,
+            onEditVehicle: (v) => _openVehicleForm(vehicle: v),
+            onDeleteVehicle: _deleteVehicle,
+            onOpenDriver: _openDriverDetail,
+            onChanged: _refreshActiveAndDashboard,
+            onNavigateTab: _selectTab,
+          ),
+        ),
+      );
+    }
     if (mounted) _refreshActiveAndDashboard();
   }
 
   Future<Driver?> _openDriverForm({Driver? driver}) async {
     final result = await Navigator.of(context).push<dynamic>(
-      MaterialPageRoute<dynamic>(
+      SmoothRouteTransition<dynamic>(
         builder: (_) => DriverFormScreen(
           driver: driver,
           onSave: (draft) => driver == null
@@ -350,14 +360,11 @@ class _AppShellState extends State<AppShell> {
     );
     if (!mounted || result is! Driver) return null;
     _refreshActiveAndDashboard();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          driver == null
-              ? 'Driver registered successfully.'
-              : 'Driver updated successfully.',
-        ),
-      ),
+    FloatingToast.success(
+      context,
+      driver == null
+          ? 'Driver registered successfully.'
+          : 'Driver updated successfully.',
     );
     return result;
   }
@@ -376,24 +383,24 @@ class _AppShellState extends State<AppShell> {
       if (!mounted) return false;
       setState(() => _isMutating = false);
       _refreshActiveAndDashboard();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Driver deleted successfully.')),
-      );
+      FloatingToast.info(context, 'Driver deleted successfully.');
       return true;
     } catch (error) {
       if (!mounted) return false;
       setState(() => _isMutating = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      FloatingToast.error(context, error.toString());
       return false;
     }
   }
 
   Future<void> _openDriverDetail(String driverId) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => DriverDetailScreen(
+    final useDrawer = MediaQuery.sizeOf(context).width >= 760;
+    if (useDrawer) {
+      await showInspectorDrawer<void>(
+        context,
+        width: 480,
+        barrierLabel: 'Close driver inspector',
+        builder: (_) => DriverDetailInspector(
           driverId: driverId,
           driverRepository: _driverRepository,
           vehicleRepository: _vehicleRepository,
@@ -401,10 +408,24 @@ class _AppShellState extends State<AppShell> {
           onDeleteDriver: _deleteDriver,
           onOpenVehicle: _openVehicleDetail,
           onChanged: _refreshActiveAndDashboard,
-          onNavigateTab: _selectTab,
         ),
-      ),
-    );
+      );
+    } else {
+      await Navigator.of(context).push<void>(
+        SmoothRouteTransition<void>(
+          builder: (_) => DriverDetailScreen(
+            driverId: driverId,
+            driverRepository: _driverRepository,
+            vehicleRepository: _vehicleRepository,
+            onEditDriver: (d) => _openDriverForm(driver: d),
+            onDeleteDriver: _deleteDriver,
+            onOpenVehicle: _openVehicleDetail,
+            onChanged: _refreshActiveAndDashboard,
+            onNavigateTab: _selectTab,
+          ),
+        ),
+      );
+    }
     if (mounted) _refreshActiveAndDashboard();
   }
 
@@ -416,7 +437,7 @@ class _AppShellState extends State<AppShell> {
     }
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      SmoothRouteTransition<void>(builder: (_) => const LoginScreen()),
       (_) => false,
     );
   }
@@ -431,7 +452,7 @@ class _AppShellState extends State<AppShell> {
     switch (_selectedTabIndex) {
       case 0:
         if (_isDashboardLoading && _summary == null) {
-          return const LoadingIndicator(message: 'Loading dashboard metrics…');
+          return const DashboardSkeletonLoader(key: ValueKey('DashboardSkeleton'));
         }
         if (_dashboardError != null && _summary == null) {
           return ErrorView(
@@ -485,18 +506,35 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  Future<void> _refreshCurrentTab() {
+    return switch (_selectedTabIndex) {
+      0 => _loadDashboard(),
+      1 => _loadVehicles(),
+      _ => _loadDrivers(),
+    };
+  }
+
+  bool get _isCurrentTabRefreshing => switch (_selectedTabIndex) {
+    0 => _isDashboardLoading,
+    1 => _isVehiclesLoading,
+    _ => _isDriversLoading,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return StarkShellScaffold(
       selectedTabIndex: _selectedTabIndex,
       headerTitle: _headerTitle,
       onTabSelected: _selectTab,
       onSignOut: _signOut,
+      onRefresh: _refreshCurrentTab,
+      isRefreshing: _isCurrentTabRefreshing,
       body: Stack(
         children: [
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 280),
-            switchInCurve: Curves.easeOutCubic,
+            duration: StarkTokens.standardDuration,
+            switchInCurve: StarkTokens.easeOut,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (child, animation) {
               return FadeTransition(
@@ -518,14 +556,15 @@ class _AppShellState extends State<AppShell> {
                 ? Positioned.fill(
                     key: const ValueKey('MutatingOverlay'),
                     child: ColoredBox(
-                      color: const Color(0x66000000),
+                      color: p.scrim,
                       child: Center(
                         child: Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: AppTheme.floatingShadow,
+                            color: p.surfaceElevated,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: p.border),
+                            boxShadow: p.cardShadows,
                           ),
                           child: const ServerRequestProgress(),
                         ),
@@ -590,6 +629,7 @@ class _SelectVehicleForMaintenanceDialogState
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final query = _filterController.text.trim().toLowerCase();
     final filtered = (_vehicles ?? const <Vehicle>[])
         .where((v) {
@@ -605,22 +645,25 @@ class _SelectVehicleForMaintenanceDialogState
       content: SizedBox(
         width: 440,
         child: _isLoading
-            ? const SizedBox(
-                height: 140,
-                child: LoadingIndicator(message: 'Loading vehicles…'),
-              )
-            : _error != null
-            ? Text(
-                _error!,
-                style: const TextStyle(
-                  color: AppTheme.statusDisconnectedText,
-                  fontSize: 13,
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SkeletonBox(height: 44, radius: 10),
+                    SizedBox(height: 10),
+                    SkeletonBox(height: 44, radius: 10),
+                    SizedBox(height: 10),
+                    SkeletonBox(height: 44, radius: 10),
+                  ],
                 ),
               )
+            : _error != null
+            ? Text(_error!, style: TextStyle(color: p.danger, fontSize: 13))
             : _vehicles == null || _vehicles!.isEmpty
-            ? const Text(
+            ? Text(
                 'No vehicles registered yet.',
-                style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+                style: TextStyle(color: p.mutedInk, fontSize: 13),
               )
             : Column(
                 mainAxisSize: MainAxisSize.min,
@@ -630,25 +673,18 @@ class _SelectVehicleForMaintenanceDialogState
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       hintText: 'Search by vehicle number, brand, model…',
-                      prefixIcon: Icon(Icons.search, size: 18),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
+                      prefixIcon: Icon(Icons.search_rounded, size: 18),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 280),
                     child: filtered.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 20),
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 20),
                             child: Text(
                               'No matching vehicles.',
-                              style: TextStyle(
-                                color: AppTheme.mutedInk,
-                                fontSize: 13,
-                              ),
+                              style: TextStyle(color: p.mutedInk, fontSize: 13),
                             ),
                           )
                         : ListView.builder(
@@ -656,32 +692,42 @@ class _SelectVehicleForMaintenanceDialogState
                             itemCount: filtered.length,
                             itemBuilder: (context, index) {
                               final vehicle = filtered[index];
-                              return ListTile(
-                                dense: true,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                leading: const Icon(
-                                  Icons.directions_car_outlined,
-                                  color: AppTheme.starkBlue,
-                                  size: 20,
-                                ),
-                                title: Text(
-                                  vehicle.vehicleNumber,
-                                  style: AppTheme.monoStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: ListTile(
+                                  dense: true,
+                                  tileColor: p.surfaceNested,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    side: BorderSide(color: p.borderSubtle),
                                   ),
+                                  leading: Icon(
+                                    Icons.directions_car_outlined,
+                                    color: p.primary,
+                                    size: 20,
+                                  ),
+                                  title: Text(
+                                    vehicle.vehicleNumber,
+                                    style: StarkTokens.monoStyle(
+                                      color: p.ink,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '${vehicle.brand} ${vehicle.model} • ${vehicle.company}',
+                                    style: TextStyle(
+                                      color: p.mutedInk,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                  trailing: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 18,
+                                    color: p.subtleInk,
+                                  ),
+                                  onTap: () => Navigator.pop(context, vehicle),
                                 ),
-                                subtitle: Text(
-                                  '${vehicle.brand} ${vehicle.model} • ${vehicle.company}',
-                                  style: const TextStyle(fontSize: 11.5),
-                                ),
-                                trailing: const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 18,
-                                ),
-                                onTap: () => Navigator.pop(context, vehicle),
                               );
                             },
                           ),

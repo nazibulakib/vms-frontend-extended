@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:vms_frontend/core/theme/app_theme.dart';
+import 'package:vms_frontend/core/theme/design_tokens.dart';
 import 'package:vms_frontend/features/drivers/driver.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
 
+/// Semantic pill badge with 10% fill, 25% tinted border, high-contrast label,
+/// optional status dot, and subtle slow pulse on critical/live states.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
@@ -12,7 +15,8 @@ class StatusPill extends StatelessWidget {
     required this.textColor,
     this.borderColor,
     this.icon,
-    this.semanticsLabel,
+    this.showDot = false,
+    this.pulse = false,
   });
 
   final String label;
@@ -20,39 +24,45 @@ class StatusPill extends StatelessWidget {
   final Color textColor;
   final Color? borderColor;
   final IconData? icon;
-  final String? semanticsLabel;
+  final bool showDot;
+  final bool pulse;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: semanticsLabel ?? 'Status: $label',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: borderColor ?? textColor.withValues(alpha: 0.16),
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(StarkTokens.radiusPill),
+        border: Border.all(
+          color: borderColor ?? textColor.withValues(alpha: 0.25),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 12.5, color: textColor),
-              const SizedBox(width: 4),
-            ],
-            Text(
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showDot) ...[
+            PulsingStatusDot(color: textColor, size: 6.0, pulse: pulse),
+            const SizedBox(width: 6),
+          ] else if (icon != null) ...[
+            Icon(icon, size: 12.5, color: textColor),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: textColor,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.1,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.12,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -65,31 +75,34 @@ class VehicleStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final parsed = VehicleStatusInfo.fromApi(status);
-    final (bg, text, icon) = switch (parsed) {
-      VehicleStatus.active => (
-        AppTheme.statusConnectedBg,
-        AppTheme.statusConnectedText,
-        Icons.check_circle_outline_rounded,
-      ),
-      VehicleStatus.maintenance => (
-        AppTheme.statusWarningBg,
-        AppTheme.statusWarningText,
-        Icons.build_circle_outlined,
-      ),
-      VehicleStatus.inactive => (
-        AppTheme.statusDisabledBg,
-        AppTheme.statusDisabledText,
-        Icons.pause_circle_outline_rounded,
-      ),
-    };
-    return StatusPill(
-      label: parsed.label,
-      backgroundColor: bg,
-      textColor: text,
-      icon: icon,
-      semanticsLabel: 'Vehicle status: ${parsed.label}',
-    );
+    switch (parsed) {
+      case VehicleStatus.active:
+        return StatusPill(
+          label: parsed.label,
+          backgroundColor: p.successBg,
+          textColor: p.success,
+          borderColor: p.successBorder,
+          showDot: true,
+        );
+      case VehicleStatus.maintenance:
+        return StatusPill(
+          label: parsed.label,
+          backgroundColor: p.warningBg,
+          textColor: p.warning,
+          borderColor: p.warningBorder,
+          icon: Icons.build_rounded,
+        );
+      case VehicleStatus.inactive:
+        return StatusPill(
+          label: parsed.label,
+          backgroundColor: p.neutralBg,
+          textColor: p.neutral,
+          borderColor: p.neutralBorder,
+          showDot: true,
+        );
+    }
   }
 }
 
@@ -100,26 +113,26 @@ class DriverStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final parsed = DriverStatusInfo.fromApi(status);
-    final (bg, text, icon) = switch (parsed) {
-      DriverStatus.active => (
-        AppTheme.statusConnectedBg,
-        AppTheme.statusConnectedText,
-        Icons.check_circle_outline_rounded,
-      ),
-      DriverStatus.inactive => (
-        AppTheme.statusDisabledBg,
-        AppTheme.statusDisabledText,
-        Icons.pause_circle_outline_rounded,
-      ),
-    };
-    return StatusPill(
-      label: parsed.label,
-      backgroundColor: bg,
-      textColor: text,
-      icon: icon,
-      semanticsLabel: 'Driver status: ${parsed.label}',
-    );
+    switch (parsed) {
+      case DriverStatus.active:
+        return StatusPill(
+          label: parsed.label,
+          backgroundColor: p.successBg,
+          textColor: p.success,
+          borderColor: p.successBorder,
+          showDot: true,
+        );
+      case DriverStatus.inactive:
+        return StatusPill(
+          label: parsed.label,
+          backgroundColor: p.neutralBg,
+          textColor: p.neutral,
+          borderColor: p.neutralBorder,
+          showDot: true,
+        );
+    }
   }
 }
 
@@ -135,51 +148,49 @@ class DocumentExpiryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, bg, text, border, icon) = switch (status) {
-      DocumentExpiryStatus.expired => (
-        daysUntilExpiry != null && daysUntilExpiry! < 0
-            ? 'Expired (${daysUntilExpiry!.abs()}d ago)'
-            : 'Expired',
-        AppTheme.statusDisconnectedBg,
-        AppTheme.statusDisconnectedText,
-        AppTheme.statusDisconnectedBorder,
-        Icons.error_outline_rounded,
-      ),
-      DocumentExpiryStatus.expiringSoon => (
-        daysUntilExpiry != null
+    final p = context.stark;
+    switch (status) {
+      case DocumentExpiryStatus.expired:
+        final overdue = daysUntilExpiry != null && daysUntilExpiry! < 0
+            ? 'Expired ${daysUntilExpiry!.abs()}d ago'
+            : 'Expired';
+        return StatusPill(
+          label: overdue,
+          backgroundColor: p.dangerBg,
+          textColor: p.danger,
+          borderColor: p.dangerBorder,
+          showDot: true,
+          pulse: true,
+        );
+      case DocumentExpiryStatus.expiringSoon:
+        final label = daysUntilExpiry != null
             ? (daysUntilExpiry == 0
                   ? 'Expires today'
-                  : 'Expiring in ${daysUntilExpiry}d')
-            : 'Expiring soon',
-        AppTheme.statusWarningBg,
-        AppTheme.statusWarningText,
-        AppTheme.statusWarningBorder,
-        Icons.schedule_rounded,
-      ),
-      DocumentExpiryStatus.valid => (
-        'Valid',
-        AppTheme.statusConnectedBg,
-        AppTheme.statusConnectedText,
-        null,
-        Icons.verified_outlined,
-      ),
-      DocumentExpiryStatus.noExpiry => (
-        'No expiry',
-        AppTheme.statusDisabledBg,
-        AppTheme.statusDisabledText,
-        null,
-        Icons.all_inclusive_rounded,
-      ),
-    };
-
-    return StatusPill(
-      label: label,
-      backgroundColor: bg,
-      textColor: text,
-      borderColor: border,
-      icon: icon,
-      semanticsLabel: 'Document expiry: $label',
-    );
+                  : 'Expires in ${daysUntilExpiry}d')
+            : 'Expiring soon';
+        return StatusPill(
+          label: label,
+          backgroundColor: p.warningBg,
+          textColor: p.warning,
+          borderColor: p.warningBorder,
+          icon: Icons.schedule_rounded,
+        );
+      case DocumentExpiryStatus.valid:
+        return StatusPill(
+          label: 'Valid',
+          backgroundColor: p.successBg,
+          textColor: p.success,
+          borderColor: p.successBorder,
+          icon: Icons.verified_outlined,
+        );
+      case DocumentExpiryStatus.noExpiry:
+        return StatusPill(
+          label: 'No expiry',
+          backgroundColor: p.neutralBg,
+          textColor: p.neutral,
+          borderColor: p.neutralBorder,
+        );
+    }
   }
 }
 
@@ -191,50 +202,49 @@ class VehicleExpiryBadge extends StatelessWidget {
     this.expiringSoonCount = 0,
   });
 
-  final VehicleExpiryStatus expiryStatus;
+  final String? expiryStatus;
   final int expiredCount;
   final int expiringSoonCount;
 
   @override
   Widget build(BuildContext context) {
-    final (label, bg, text, border, icon) = switch (expiryStatus) {
-      VehicleExpiryStatus.expired => (
-        expiredCount > 0 ? '$expiredCount Expired' : 'Expired',
-        AppTheme.statusDisconnectedBg,
-        AppTheme.statusDisconnectedText,
-        AppTheme.statusDisconnectedBorder,
-        Icons.warning_amber_rounded,
-      ),
-      VehicleExpiryStatus.expiringSoon => (
-        expiringSoonCount > 0 ? '$expiringSoonCount Expiring' : 'Expiring soon',
-        AppTheme.statusWarningBg,
-        AppTheme.statusWarningText,
-        AppTheme.statusWarningBorder,
-        Icons.schedule_rounded,
-      ),
-      VehicleExpiryStatus.valid => (
-        'Compliant',
-        AppTheme.statusConnectedBg,
-        AppTheme.statusConnectedText,
-        null,
-        Icons.verified_outlined,
-      ),
-      VehicleExpiryStatus.none => (
-        'No docs',
-        AppTheme.statusDisabledBg,
-        AppTheme.statusDisabledText,
-        null,
-        Icons.folder_off_outlined,
-      ),
-    };
-
-    return StatusPill(
-      label: label,
-      backgroundColor: bg,
-      textColor: text,
-      borderColor: border,
-      icon: icon,
-      semanticsLabel: 'Compliance: $label',
-    );
+    final p = context.stark;
+    final parsed = VehicleExpiryStatusInfo.fromApi(expiryStatus);
+    switch (parsed) {
+      case VehicleExpiryStatus.expired:
+        return StatusPill(
+          label: expiredCount > 0 ? '$expiredCount Expired' : 'Expired',
+          backgroundColor: p.dangerBg,
+          textColor: p.danger,
+          borderColor: p.dangerBorder,
+          showDot: true,
+          pulse: true,
+        );
+      case VehicleExpiryStatus.expiringSoon:
+        return StatusPill(
+          label: expiringSoonCount > 0
+              ? '$expiringSoonCount Expiring'
+              : 'Expiring soon',
+          backgroundColor: p.warningBg,
+          textColor: p.warning,
+          borderColor: p.warningBorder,
+          icon: Icons.schedule_rounded,
+        );
+      case VehicleExpiryStatus.valid:
+        return StatusPill(
+          label: 'Compliant',
+          backgroundColor: p.successBg,
+          textColor: p.success,
+          borderColor: p.successBorder,
+          icon: Icons.check_circle_outline_rounded,
+        );
+      case VehicleExpiryStatus.none:
+        return StatusPill(
+          label: 'No docs',
+          backgroundColor: p.neutralBg,
+          textColor: p.neutral,
+          borderColor: p.neutralBorder,
+        );
+    }
   }
 }

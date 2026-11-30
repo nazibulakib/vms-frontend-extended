@@ -8,8 +8,9 @@ import 'package:vms_frontend/features/vehicles/maintenance_record.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
-import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
-import 'package:vms_frontend/shared/widgets/modern_motion.dart';
+import 'package:vms_frontend/shared/widgets/floating_toast.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
+import 'package:vms_frontend/shared/widgets/skeleton_loaders.dart';
 
 Future<bool?> showMaintenanceRecordDialog(
   BuildContext context, {
@@ -17,8 +18,9 @@ Future<bool?> showMaintenanceRecordDialog(
   required VehicleRepository vehicleRepository,
   MaintenanceRecord? existing,
 }) {
-  return showDialog<bool>(
+  return showScaledDialog<bool>(
     context: context,
+    barrierLabel: 'Close maintenance form dialog',
     builder: (_) => _MaintenanceRecordDialog(
       vehicleId: vehicleId,
       vehicleRepository: vehicleRepository,
@@ -33,8 +35,9 @@ Future<void> showVehicleMaintenanceModal(
   required VehicleRepository vehicleRepository,
   VoidCallback? onChanged,
 }) {
-  return showDialog<void>(
+  return showScaledDialog<void>(
     context: context,
+    barrierLabel: 'Close maintenance modal',
     builder: (_) => _VehicleMaintenanceModal(
       vehicle: vehicle,
       vehicleRepository: vehicleRepository,
@@ -61,17 +64,21 @@ class VehicleMaintenanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return StarkSurfaceCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionCardHeader(
             icon: Icons.build_circle_outlined,
+            iconColor: p.warning,
+            iconBgColor: p.warningBg,
             title: 'Maintenance History',
             subtitle: 'Workshop visits, servicing, and total cost',
             trailing: FilledButton.icon(
               onPressed: isBusy ? null : onAdd,
-              icon: const Icon(Icons.add, size: 16),
+              icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('Log Maintenance'),
             ),
           ),
@@ -81,28 +88,38 @@ class VehicleMaintenanceCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               _MaintenanceStatTile(
-                label: 'Total Services',
+                label: 'TOTAL SERVICES',
                 value: '${history.totalRecords}',
               ),
               _MaintenanceStatTile(
-                label: 'Total Spend',
+                label: 'TOTAL SPEND',
                 value: Formatters.currency(history.totalCost),
               ),
               _MaintenanceStatTile(
-                label: 'Latest Service',
+                label: 'LATEST SERVICE',
                 value: Formatters.displayDate(history.latestServiceDate),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          const Divider(),
+          Divider(color: p.borderSubtle, height: 1),
           if (history.records.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 28),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
-                child: Text(
-                  'No maintenance records logged yet.',
-                  style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.handyman_outlined,
+                      size: 26,
+                      color: p.subtleInk,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'No maintenance records logged yet.',
+                      style: TextStyle(color: p.mutedInk, fontSize: 13),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -112,12 +129,14 @@ class VehicleMaintenanceCard extends StatelessWidget {
               child: Column(
                 children: history.records.map((rec) {
                   return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: AppTheme.surfaceAlt,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.borderSubtle),
+                      color: p.surfaceNested,
+                      borderRadius: BorderRadius.circular(
+                        StarkTokens.radiusNested,
+                      ),
+                      border: Border.all(color: p.borderSubtle),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,16 +145,14 @@ class VehicleMaintenanceCard extends StatelessWidget {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppTheme.statusWarningBg,
+                            color: p.warningBg,
                             borderRadius: BorderRadius.circular(9),
-                            border: Border.all(
-                              color: AppTheme.statusWarningBorder,
-                            ),
+                            border: Border.all(color: p.warningBorder),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.handyman_outlined,
                             size: 18,
-                            color: AppTheme.statusWarningText,
+                            color: p.warning,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -148,17 +165,18 @@ class VehicleMaintenanceCard extends StatelessWidget {
                                   Expanded(
                                     child: Text(
                                       rec.maintenanceType,
-                                      style: AppTheme.displayStyle(
-                                        color: AppTheme.ink,
+                                      style: StarkTokens.displayStyle(
+                                        color: p.ink,
                                         fontWeight: FontWeight.w700,
                                         fontSize: 13.5,
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   Text(
                                     Formatters.currency(rec.cost),
-                                    style: AppTheme.displayStyle(
-                                      color: AppTheme.ink,
+                                    style: StarkTokens.displayStyle(
+                                      color: p.ink,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13.5,
                                       tabularFigures: true,
@@ -169,18 +187,21 @@ class VehicleMaintenanceCard extends StatelessWidget {
                               const SizedBox(height: 3),
                               Text(
                                 '${Formatters.displayDate(rec.serviceDate)} • ${rec.vendor}',
-                                style: const TextStyle(
-                                  color: AppTheme.mutedInk,
+                                style: TextStyle(
+                                  color: p.mutedInk,
                                   fontSize: 12,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                               if (rec.notes != null && rec.notes!.isNotEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 3),
+                                  padding: const EdgeInsets.only(top: 4),
                                   child: Text(
                                     rec.notes!,
-                                    style: const TextStyle(
-                                      color: AppTheme.subtleInk,
+                                    style: TextStyle(
+                                      color: p.subtleInk,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -188,23 +209,26 @@ class VehicleMaintenanceCard extends StatelessWidget {
                             ],
                           ),
                         ),
+                        const SizedBox(width: 4),
                         IconButton(
                           tooltip: 'Edit record',
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.edit_outlined,
-                            size: 18,
-                            color: AppTheme.starkBlue,
+                            size: 17,
+                            color: p.primary,
                           ),
                           onPressed: isBusy ? null : () => onEdit(rec),
+                          visualDensity: VisualDensity.compact,
                         ),
                         IconButton(
                           tooltip: 'Delete record',
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline_rounded,
-                            size: 18,
-                            color: AppTheme.statusDisconnectedText,
+                            size: 17,
+                            color: p.danger,
                           ),
                           onPressed: isBusy ? null : () => onDelete(rec),
+                          visualDensity: VisualDensity.compact,
                         ),
                       ],
                     ),
@@ -226,34 +250,26 @@ class _MaintenanceStatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Container(
       constraints: const BoxConstraints(minWidth: 120),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: AppTheme.surfaceAlt,
+        color: p.surfaceNested,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.borderSubtle),
+        border: Border.all(color: p.borderSubtle),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppTheme.subtleInk,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.15,
-            ),
-          ),
-          const SizedBox(height: 2),
+          Text(label, style: StarkTokens.sectionEyebrowStyle(p.subtleInk)),
+          const SizedBox(height: 3),
           Text(
             value,
-            style: AppTheme.displayStyle(
-              color: AppTheme.ink,
+            style: StarkTokens.displayStyle(
+              color: p.ink,
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.15,
               tabularFigures: true,
             ),
           ),
@@ -317,7 +333,6 @@ class _VehicleMaintenanceModalState extends State<_VehicleMaintenanceModal> {
   }
 
   Future<void> _openForm([MaintenanceRecord? existing]) async {
-    final messenger = ScaffoldMessenger.of(context);
     final saved = await showMaintenanceRecordDialog(
       context,
       vehicleId: widget.vehicle.id,
@@ -327,20 +342,18 @@ class _VehicleMaintenanceModalState extends State<_VehicleMaintenanceModal> {
     if (saved == true && mounted) {
       await _load();
       widget.onChanged?.call();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            existing == null
-                ? 'Maintenance record logged.'
-                : 'Maintenance record updated.',
-          ),
-        ),
-      );
+      if (mounted) {
+        FloatingToast.success(
+          context,
+          existing == null
+              ? 'Maintenance record logged.'
+              : 'Maintenance record updated.',
+        );
+      }
     }
   }
 
   Future<void> _deleteRecord(MaintenanceRecord record) async {
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete maintenance record?',
@@ -359,58 +372,137 @@ class _VehicleMaintenanceModalState extends State<_VehicleMaintenanceModal> {
       if (!mounted) return;
       await _load();
       widget.onChanged?.call();
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Maintenance record deleted.')),
-      );
+      if (mounted) {
+        FloatingToast.info(context, 'Maintenance record deleted.');
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _isMutating = false);
-      messenger.showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      FloatingToast.error(context, error.toString());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        'Maintenance • ${widget.vehicle.vehicleNumber}',
+    final p = context.stark;
+    return Dialog(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(StarkTokens.radiusDialog),
+        side: BorderSide(color: p.border),
       ),
-      content: SizedBox(
-        width: 640,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 540),
-          child: _isLoading && _history == null
-              ? const SizedBox(
-                  height: 180,
-                  child: LoadingIndicator(
-                    message: 'Loading maintenance history…',
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680, maxHeight: 680),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Sticky Header
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
+              decoration: BoxDecoration(
+                color: p.surfaceNested,
+                border: Border(bottom: BorderSide(color: p.borderSubtle)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: p.warningBg,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(
+                      Icons.build_circle_outlined,
+                      size: 18,
+                      color: p.warning,
+                    ),
                   ),
-                )
-              : _error != null && _history == null
-              ? ErrorView(
-                  title: 'Could not load maintenance history',
-                  message: _error!,
-                  onRetry: _load,
-                )
-              : SingleChildScrollView(
-                  child: VehicleMaintenanceCard(
-                    history: _history!,
-                    isBusy: _isMutating,
-                    onAdd: () => unawaited(_openForm()),
-                    onEdit: (rec) => unawaited(_openForm(rec)),
-                    onDelete: (rec) => unawaited(_deleteRecord(rec)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Maintenance Log',
+                          style: StarkTokens.displayStyle(
+                            color: p.ink,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${widget.vehicle.vehicleNumber} • ${widget.vehicle.brand} ${widget.vehicle.model}',
+                          style: StarkTokens.monoStyle(
+                            color: p.mutedInk,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close_rounded, size: 18, color: p.mutedInk),
+                  ),
+                ],
+              ),
+            ),
+
+            // Body
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: _isLoading && _history == null
+                    ? const Column(
+                        children: [
+                          SkeletonBox(height: 70, radius: 12),
+                          SizedBox(height: 12),
+                          SkeletonBox(height: 82, radius: 12),
+                          SizedBox(height: 10),
+                          SkeletonBox(height: 82, radius: 12),
+                        ],
+                      )
+                    : _error != null && _history == null
+                    ? ErrorView(
+                        title: 'Could not load maintenance history',
+                        message: _error!,
+                        onRetry: _load,
+                      )
+                    : VehicleMaintenanceCard(
+                        history: _history!,
+                        isBusy: _isMutating,
+                        onAdd: () => unawaited(_openForm()),
+                        onEdit: (rec) => unawaited(_openForm(rec)),
+                        onDelete: (rec) => unawaited(_deleteRecord(rec)),
+                      ),
+              ),
+            ),
+
+            // Sticky Footer
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              decoration: BoxDecoration(
+                color: p.surfaceNested,
+                border: Border(top: BorderSide(color: p.borderSubtle)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
     );
   }
 }
@@ -550,130 +642,227 @@ class _MaintenanceRecordDialogState extends State<_MaintenanceRecordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        _isEditing ? 'Edit Maintenance Record' : 'Log Maintenance Record',
+    final p = context.stark;
+    return Dialog(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(StarkTokens.radiusDialog),
+        side: BorderSide(color: p.border),
       ),
-      content: SizedBox(
-        width: 440,
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 468, maxHeight: 680),
         child: Form(
           key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _isSaving ? null : _pickDate,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                  label: Text(
-                    'Service Date: ${Formatters.displayDate(_serviceDate)}',
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Sticky Header
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
+                decoration: BoxDecoration(
+                  color: p.surfaceNested,
+                  border: Border(bottom: BorderSide(color: p.borderSubtle)),
                 ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedType,
-                  decoration: const InputDecoration(
-                    labelText: 'Maintenance Type',
-                  ),
-                  items: _commonTypes
-                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                      .toList(),
-                  onChanged: _isSaving
-                      ? null
-                      : (val) {
-                          if (val != null) setState(() => _selectedType = val);
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: p.warningBg,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(
+                        Icons.build_outlined,
+                        size: 18,
+                        color: p.warning,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _isEditing
+                            ? 'Edit Maintenance Record'
+                            : 'Log Maintenance Record',
+                        style: StarkTokens.displayStyle(
+                          color: p.ink,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context, false),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: p.mutedInk,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Body
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _isSaving ? null : _pickDate,
+                        icon: const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          'Service Date: ${Formatters.displayDate(_serviceDate)}',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedType,
+                        decoration: const InputDecoration(
+                          labelText: 'Maintenance Type',
+                        ),
+                        items: _commonTypes
+                            .map(
+                              (t) => DropdownMenuItem(value: t, child: Text(t)),
+                            )
+                            .toList(),
+                        onChanged: _isSaving
+                            ? null
+                            : (val) {
+                                if (val != null) {
+                                  setState(() => _selectedType = val);
+                                }
+                              },
+                      ),
+                      if (_selectedType == 'Other') ...[
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _customTypeController,
+                          decoration: const InputDecoration(
+                            labelText: 'Custom Maintenance Type',
+                            hintText: 'e.g. Battery Replacement',
+                          ),
+                          validator: (val) =>
+                              (val == null || val.trim().isEmpty)
+                              ? 'Specify the maintenance type.'
+                              : null,
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _costController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Cost (BDT)',
+                          hintText: 'e.g. 12500.00',
+                        ),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Enter the service cost.';
+                          }
+                          final parsed = double.tryParse(val.trim());
+                          if (parsed == null || parsed < 0) {
+                            return 'Cost must be zero or greater.';
+                          }
+                          return null;
                         },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _vendorController,
+                        decoration: const InputDecoration(
+                          labelText: 'Workshop / Vendor',
+                          hintText: 'e.g. Stark Auto Care',
+                        ),
+                        validator: (val) => (val == null || val.trim().isEmpty)
+                            ? 'Enter the workshop or vendor.'
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _notesController,
+                        maxLines: 3,
+                        maxLength: 1000,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes (Optional)',
+                          hintText: 'Parts replaced, odometer reading, etc.',
+                        ),
+                      ),
+                      AnimatedSize(
+                        duration: StarkTokens.standardDuration,
+                        curve: StarkTokens.easeOut,
+                        child: _error != null
+                            ? Container(
+                                margin: const EdgeInsets.only(top: 10),
+                                padding: const EdgeInsets.all(11),
+                                decoration: BoxDecoration(
+                                  color: p.dangerBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: p.dangerBorder),
+                                ),
+                                child: Text(
+                                  _error!,
+                                  style: TextStyle(color: p.danger, fontSize: 12),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
                 ),
-                if (_selectedType == 'Other') ...[
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _customTypeController,
-                    decoration: const InputDecoration(
-                      labelText: 'Custom Maintenance Type',
-                      hintText: 'e.g. Battery Replacement',
+              ),
+
+              // Sticky Footer
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                decoration: BoxDecoration(
+                  color: p.surfaceNested,
+                  border: Border(top: BorderSide(color: p.borderSubtle)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context, false),
+                      child: const Text('Cancel'),
                     ),
-                    validator: (val) => (val == null || val.trim().isEmpty)
-                        ? 'Specify the maintenance type.'
-                        : null,
-                  ),
-                ],
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _costController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Cost (BDT)',
-                    hintText: 'e.g. 12500.00',
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'Enter the service cost.';
-                    }
-                    final parsed = double.tryParse(val.trim());
-                    if (parsed == null || parsed < 0) {
-                      return 'Cost must be zero or greater.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _vendorController,
-                  decoration: const InputDecoration(
-                    labelText: 'Workshop / Vendor',
-                    hintText: 'e.g. Stark Auto Care',
-                  ),
-                  validator: (val) => (val == null || val.trim().isEmpty)
-                      ? 'Enter the workshop or vendor.'
-                      : null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _notesController,
-                  maxLines: 3,
-                  maxLength: 1000,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes (Optional)',
-                    hintText: 'Parts replaced, odometer reading, etc.',
-                  ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _error!,
-                    style: const TextStyle(
-                      color: AppTheme.statusDisconnectedText,
-                      fontSize: 12,
+                    const SizedBox(width: 10),
+                    FilledButton(
+                      onPressed: _isSaving ? null : _submit,
+                      child: _isSaving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(_isEditing ? 'Save Changes' : 'Save Record'),
                     ),
-                  ),
-                ],
-              ],
-            ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
-      actions: [
-        OutlinedButton(
-          onPressed: _isSaving ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _isSaving ? null : _submit,
-          child: _isSaving
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(_isEditing ? 'Save Changes' : 'Save Record'),
-        ),
-      ],
     );
   }
 }

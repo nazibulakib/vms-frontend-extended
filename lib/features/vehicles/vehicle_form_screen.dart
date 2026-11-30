@@ -10,9 +10,10 @@ import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section.dart';
 import 'package:vms_frontend/shared/widgets/confirm_dialog.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
-import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
-import 'package:vms_frontend/shared/widgets/modern_motion.dart';
+import 'package:vms_frontend/shared/widgets/floating_toast.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
 import 'package:vms_frontend/shared/widgets/server_request_progress.dart';
+import 'package:vms_frontend/shared/widgets/skeleton_loaders.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 
 class VehicleFormScreen extends StatefulWidget {
@@ -206,7 +207,11 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     if (saved == true && mounted) {
       await _loadDocuments(vehicle.id);
       widget.onDocumentsChanged?.call();
-      _showSnack(existing == null ? 'Document uploaded.' : 'Document updated.');
+      if (!mounted) return;
+      FloatingToast.success(
+        context,
+        existing == null ? 'Document uploaded.' : 'Document updated.',
+      );
     }
   }
 
@@ -231,7 +236,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _isDocMutating = false);
-      _showSnack(error.toString());
+      FloatingToast.error(context, error.toString());
     }
   }
 
@@ -254,22 +259,18 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
       if (!mounted) return;
       await _loadDocuments(vehicle.id);
       widget.onDocumentsChanged?.call();
-      _showSnack('Document deleted.');
+      if (!mounted) return;
+      FloatingToast.info(context, 'Document deleted.');
     } catch (error) {
       if (!mounted) return;
       setState(() => _isDocMutating = false);
-      _showSnack(error.toString());
+      FloatingToast.error(context, error.toString());
     }
-  }
-
-  void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final width = MediaQuery.sizeOf(context).width;
     final twoColumns = width >= 640;
     final vehicleTypes = <String>{
@@ -286,7 +287,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     final formContent = ListView(
       padding: EdgeInsets.all(width < 600 ? 16 : 28),
       children: [
-        AnimatedEntrance(
+        StaggeredEntrance(
           delayMs: 0,
           child: ResponsivePageHeader(
             title: _isEditing ? 'Edit Vehicle' : 'Register Vehicle',
@@ -298,7 +299,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        AnimatedEntrance(
+        StaggeredEntrance(
           delayMs: 50,
           child: StarkSurfaceCard(
             padding: EdgeInsets.all(width < 600 ? 18 : 26),
@@ -314,7 +315,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                   ),
                   const SizedBox(height: 20),
                   _FieldLabel(
-                    label: 'Vehicle Number',
+                    label: 'VEHICLE NUMBER',
                     child: TextFormField(
                       controller: _numberController,
                       textCapitalization: TextCapitalization.characters,
@@ -357,7 +358,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                   ],
                   const SizedBox(height: 18),
                   _FieldLabel(
-                    label: 'Status',
+                    label: 'STATUS',
                     child: DropdownButtonFormField<VehicleStatus>(
                       initialValue: _status,
                       isExpanded: true,
@@ -380,40 +381,39 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
           ),
         ),
         const SizedBox(height: 20),
-        AnimatedEntrance(delayMs: 100, child: _buildDocumentsSection()),
+        StaggeredEntrance(delayMs: 100, child: _buildDocumentsSection()),
         const SizedBox(height: 20),
-        if (_saveError != null) ...[
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.statusDisconnectedBg,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: AppTheme.statusDisconnectedBorder,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _saveError!,
-                  style: const TextStyle(
-                    color: AppTheme.statusDisconnectedText,
-                    fontSize: 12.5,
+        AnimatedSize(
+          duration: StarkTokens.standardDuration,
+          curve: StarkTokens.easeOut,
+          child: _saveError != null
+              ? Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: p.dangerBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: p.dangerBorder),
                   ),
-                ),
-                if (_saveTimedOut) ...[
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: _isSaving ? null : _save,
-                    child: const Text('Try again'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _saveError!,
+                        style: TextStyle(color: p.danger, fontSize: 12.5),
+                      ),
+                      if (_saveTimedOut) ...[
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: _isSaving ? null : _save,
+                          child: const Text('Try again'),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ],
-            ),
-          ),
-        ],
+                )
+              : const SizedBox.shrink(),
+        ),
         if (_isSaving) ...[
           const ServerRequestProgress(),
           const SizedBox(height: 16),
@@ -465,12 +465,22 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
   }
 
   Widget _buildDocumentsSection() {
+    final p = context.stark;
     final effectiveVehicle = _effectiveVehicle;
     if (effectiveVehicle != null && widget.vehicleRepository != null) {
       if (_isDocsLoading && _docList == null) {
         return const StarkSurfaceCard(
-          padding: EdgeInsets.all(24),
-          child: LoadingIndicator(message: 'Loading vehicle documents…'),
+          padding: EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: 210, height: 18, radius: 6),
+              SizedBox(height: 14),
+              SkeletonBox(height: 58, radius: 10),
+              SizedBox(height: 10),
+              SkeletonBox(height: 58, radius: 10),
+            ],
+          ),
         );
       }
       if (_docsError != null && _docList == null) {
@@ -516,19 +526,19 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Optional: attach registration, tax token, insurance, or fitness documents now. They will upload when you click Save.',
-            style: TextStyle(color: AppTheme.mutedInk, fontSize: 12.5),
+            style: TextStyle(color: p.mutedInk, fontSize: 12.5),
           ),
           const SizedBox(height: 14),
-          const Divider(),
+          Divider(color: p.borderSubtle, height: 1),
           if (_pendingDocuments.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text(
                   'No documents queued yet.',
-                  style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+                  style: TextStyle(color: p.mutedInk, fontSize: 13),
                 ),
               ),
             )
@@ -542,9 +552,11 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.surfaceAlt,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.borderSubtle),
+                        color: p.surfaceNested,
+                        borderRadius: BorderRadius.circular(
+                          StarkTokens.radiusNested,
+                        ),
+                        border: Border.all(color: p.borderSubtle),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -553,8 +565,9 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: AppTheme.starkBlueLight,
+                              color: p.primarySoft,
                               borderRadius: BorderRadius.circular(9),
+                              border: Border.all(color: p.primaryBorder),
                             ),
                             child: Icon(
                               _pendingDocuments[i].contentType ==
@@ -562,7 +575,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                                   ? Icons.picture_as_pdf_outlined
                                   : Icons.image_outlined,
                               size: 18,
-                              color: AppTheme.starkBlue,
+                              color: p.primary,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -572,35 +585,53 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                               children: [
                                 Text(
                                   _pendingDocuments[i].documentType.label,
-                                  style: AppTheme.displayStyle(
-                                    color: AppTheme.ink,
+                                  style: StarkTokens.displayStyle(
+                                    color: p.ink,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 13.5,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${_pendingDocuments[i].filename} • ${Formatters.fileSize(_pendingDocuments[i].bytes.length)}',
-                                  style: const TextStyle(
-                                    color: AppTheme.mutedInk,
-                                    fontSize: 12,
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: p.surface,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: p.borderSubtle),
+                                  ),
+                                  child: Text(
+                                    '${_pendingDocuments[i].filename} • ${Formatters.fileSize(_pendingDocuments[i].bytes.length)}',
+                                    style: StarkTokens.monoStyle(
+                                      color: p.mutedInk,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                                 if (_pendingDocuments[i].expiryDate != null)
-                                  Text(
-                                    'Expiry Date: ${Formatters.displayDate(_pendingDocuments[i].expiryDate)}',
-                                    style: const TextStyle(
-                                      color: AppTheme.ink,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      'Expiry Date: ${Formatters.displayDate(_pendingDocuments[i].expiryDate)}',
+                                      style: TextStyle(
+                                        color: p.ink,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 if (_pendingDocuments[i].notes != null &&
                                     _pendingDocuments[i].notes!.isNotEmpty)
                                   Text(
                                     _pendingDocuments[i].notes!,
-                                    style: const TextStyle(
-                                      color: AppTheme.subtleInk,
+                                    style: TextStyle(
+                                      color: p.subtleInk,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -609,27 +640,29 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
                           ),
                           IconButton(
                             tooltip: 'Edit document',
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.edit_outlined,
-                              size: 18,
-                              color: AppTheme.starkBlue,
+                              size: 17,
+                              color: p.primary,
                             ),
                             onPressed: _isSaving
                                 ? null
                                 : () => unawaited(_addOrEditPendingDocument(i)),
+                            visualDensity: VisualDensity.compact,
                           ),
                           IconButton(
                             tooltip: 'Remove document',
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.delete_outline_rounded,
-                              size: 18,
-                              color: AppTheme.statusDisconnectedText,
+                              size: 17,
+                              color: p.danger,
                             ),
                             onPressed: _isSaving
                                 ? null
                                 : () => setState(
                                     () => _pendingDocuments.removeAt(i),
                                   ),
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
                       ),
@@ -644,7 +677,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
 
   Widget _buildTypeField(List<String> vehicleTypes) {
     return _FieldLabel(
-      label: 'Type',
+      label: 'TYPE',
       child: DropdownButtonFormField<String>(
         initialValue: _typeController.text.isNotEmpty
             ? _typeController.text
@@ -664,7 +697,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
 
   Widget _buildBrandField() {
     return _FieldLabel(
-      label: 'Brand',
+      label: 'BRAND',
       child: TextFormField(
         controller: _brandController,
         textInputAction: TextInputAction.next,
@@ -676,7 +709,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
 
   Widget _buildModelField() {
     return _FieldLabel(
-      label: 'Model',
+      label: 'MODEL',
       child: TextFormField(
         controller: _modelController,
         textInputAction: TextInputAction.next,
@@ -690,7 +723,7 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
 
   Widget _buildCompanyField() {
     return _FieldLabel(
-      label: 'Company',
+      label: 'COMPANY',
       child: TextFormField(
         controller: _companyController,
         textInputAction: TextInputAction.done,
@@ -711,10 +744,11 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTheme.fieldLabelStyle()),
+        Text(label, style: StarkTokens.sectionEyebrowStyle(p.mutedInk)),
         const SizedBox(height: 6),
         child,
       ],

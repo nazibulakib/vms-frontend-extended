@@ -5,7 +5,8 @@ import 'package:vms_frontend/core/theme/app_theme.dart';
 import 'package:vms_frontend/features/drivers/data/driver_repository.dart';
 import 'package:vms_frontend/features/drivers/driver.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
-import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
+import 'package:vms_frontend/shared/widgets/skeleton_loaders.dart';
 
 sealed class AssignDriverResult {
   const AssignDriverResult();
@@ -27,8 +28,9 @@ Future<AssignDriverResult?> showAssignDriverDialog(
   required String vehicleNumber,
   AssignedDriverSummary? currentDriver,
 }) {
-  return showDialog<AssignDriverResult>(
+  return showScaledDialog<AssignDriverResult>(
     context: context,
+    barrierLabel: 'Close driver assignment dialog',
     builder: (_) => _AssignDriverDialog(
       driverRepository: driverRepository,
       vehicleNumber: vehicleNumber,
@@ -93,6 +95,7 @@ class _AssignDriverDialogState extends State<_AssignDriverDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final query = _filterController.text.trim().toLowerCase();
     final filteredDrivers = (_drivers ?? const <Driver>[])
         .where((driver) {
@@ -103,168 +106,276 @@ class _AssignDriverDialogState extends State<_AssignDriverDialog> {
         })
         .toList(growable: false);
 
-    return AlertDialog(
-      title: Text('Assign Driver • ${widget.vehicleNumber}'),
-      content: SizedBox(
-        width: 460,
-        child: _isLoading
-            ? const SizedBox(
-                height: 150,
-                child: LoadingIndicator(message: 'Loading active drivers…'),
-              )
-            : _error != null
-            ? Text(
-                _error!,
-                style: const TextStyle(
-                  color: AppTheme.statusDisconnectedText,
-                  fontSize: 13,
-                ),
-              )
-            : _drivers == null || _drivers!.isEmpty
-            ? const Text(
-                'No active drivers found. Create an active driver first.',
-                style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Dialog(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(StarkTokens.radiusDialog),
+        side: BorderSide(color: p.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 620),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Sticky Modal Header
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
+              decoration: BoxDecoration(
+                color: p.surfaceNested,
+                border: Border(bottom: BorderSide(color: p.borderSubtle)),
+              ),
+              child: Row(
                 children: [
-                  if (widget.currentDriver != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.starkBlueSoft,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.starkBlueLight),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.person_outline_rounded,
-                            size: 16,
-                            color: AppTheme.starkBlue,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Current: ${widget.currentDriver!.fullName}',
-                              style: const TextStyle(
-                                color: AppTheme.ink,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(
-                              context,
-                              const UnassignDriverResult(),
-                            ),
-                            child: const Text('Unassign'),
-                          ),
-                        ],
-                      ),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: p.primarySoft,
+                      borderRadius: BorderRadius.circular(9),
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  TextField(
-                    controller: _filterController,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      hintText: 'Filter drivers by name, license, phone…',
-                      prefixIcon: Icon(Icons.search, size: 18),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
+                    child: Icon(
+                      Icons.badge_outlined,
+                      size: 18,
+                      color: p.primary,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
-                    child: filteredDrivers.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 20),
-                            child: Center(
-                              child: Text(
-                                'No matching active drivers.',
-                                style: TextStyle(
-                                  color: AppTheme.mutedInk,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: filteredDrivers.length,
-                            itemBuilder: (context, index) {
-                              final driver = filteredDrivers[index];
-                              final assignedOther =
-                                  driver.assignedVehicle != null &&
-                                  driver.id != widget.currentDriver?.id;
-                              final isSelected = _selectedId == driver.id;
-                              return ListTile(
-                                dense: true,
-                                selected: isSelected,
-                                selectedTileColor: AppTheme.starkBlueLight,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                leading: Icon(
-                                  isSelected
-                                      ? Icons.radio_button_checked
-                                      : Icons.radio_button_off,
-                                  color: isSelected
-                                      ? AppTheme.starkBlue
-                                      : AppTheme.mutedInk,
-                                  size: 18,
-                                ),
-                                title: Text(
-                                  driver.fullName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  assignedOther
-                                      ? '${driver.licenseNumber} • Assigned to ${driver.assignedVehicle!.vehicleNumber}'
-                                      : '${driver.licenseNumber} • Available',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: assignedOther
-                                        ? AppTheme.statusWarningText
-                                        : AppTheme.mutedInk,
-                                  ),
-                                ),
-                                onTap: () =>
-                                    setState(() => _selectedId = driver.id),
-                              );
-                            },
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Assign Driver',
+                          style: StarkTokens.displayStyle(
+                            color: p.ink,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
                           ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.vehicleNumber,
+                          style: StarkTokens.monoStyle(
+                            color: p.primary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Icons.close_rounded, size: 18, color: p.mutedInk),
                   ),
                 ],
               ),
+            ),
+
+            // Scrollable Body
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: _isLoading
+                    ? const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SkeletonBox(height: 44, radius: 10),
+                          SizedBox(height: 10),
+                          SkeletonBox(height: 52, radius: 12),
+                          SizedBox(height: 8),
+                          SkeletonBox(height: 52, radius: 12),
+                          SizedBox(height: 8),
+                          SkeletonBox(height: 52, radius: 12),
+                        ],
+                      )
+                    : _error != null
+                    ? Text(
+                        _error!,
+                        style: TextStyle(color: p.danger, fontSize: 13),
+                      )
+                    : _drivers == null || _drivers!.isEmpty
+                    ? Text(
+                        'No active drivers found. Create an active driver first.',
+                        style: TextStyle(color: p.mutedInk, fontSize: 13),
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.currentDriver != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.primarySoft,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: p.primaryBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 16,
+                                    color: p.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Current: ${widget.currentDriver!.fullName}',
+                                      style: TextStyle(
+                                        color: p.ink,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(
+                                      context,
+                                      const UnassignDriverResult(),
+                                    ),
+                                    child: const Text('Unassign'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          TextField(
+                            controller: _filterController,
+                            onChanged: (_) => setState(() {}),
+                            decoration: const InputDecoration(
+                              hintText: 'Filter drivers by name, license, phone…',
+                              prefixIcon: Icon(Icons.search_rounded, size: 18),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Flexible(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 280),
+                              child: filteredDrivers.isEmpty
+                                  ? Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 20,
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          'No matching active drivers.',
+                                          style: TextStyle(
+                                            color: p.mutedInk,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : ListView.builder(
+                                      shrinkWrap: true,
+                                      itemCount: filteredDrivers.length,
+                                      itemBuilder: (context, index) {
+                                        final driver = filteredDrivers[index];
+                                        final assignedOther =
+                                            driver.assignedVehicle != null &&
+                                            driver.id !=
+                                                widget.currentDriver?.id;
+                                        final isSelected =
+                                            _selectedId == driver.id;
+                                        return Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 8,
+                                          ),
+                                          child: ListTile(
+                                            dense: true,
+                                            selected: isSelected,
+                                            selectedTileColor: p.primarySoft,
+                                            tileColor: p.surfaceNested,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(11),
+                                              side: BorderSide(
+                                                color: isSelected
+                                                    ? p.primary
+                                                    : p.borderSubtle,
+                                              ),
+                                            ),
+                                            leading: Icon(
+                                              isSelected
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.radio_button_off,
+                                              color: isSelected
+                                                  ? p.primary
+                                                  : p.subtleInk,
+                                              size: 19,
+                                            ),
+                                            title: Text(
+                                              driver.fullName,
+                                              style: TextStyle(
+                                                color: p.ink,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                            subtitle: Text(
+                                              assignedOther
+                                                  ? '${driver.licenseNumber} • Assigned to ${driver.assignedVehicle!.vehicleNumber}'
+                                                  : '${driver.licenseNumber} • Available',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: assignedOther
+                                                    ? p.warning
+                                                    : p.mutedInk,
+                                              ),
+                                            ),
+                                            onTap: () => setState(
+                                              () => _selectedId = driver.id,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+
+            // Sticky Modal Footer
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              decoration: BoxDecoration(
+                color: p.surfaceNested,
+                border: Border(top: BorderSide(color: p.borderSubtle)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 10),
+                  FilledButton(
+                    onPressed: _selectedId == null
+                        ? null
+                        : () => Navigator.pop(
+                            context,
+                            AssignDriverSelection(_selectedId!),
+                          ),
+                    child: const Text('Assign'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _selectedId == null
-              ? null
-              : () => Navigator.pop(
-                  context,
-                  AssignDriverSelection(_selectedId!),
-                ),
-          child: const Text('Assign'),
-        ),
-      ],
     );
   }
 }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vms_frontend/core/theme/app_theme.dart';
 import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/features/drivers/driver.dart';
-import 'package:vms_frontend/shared/widgets/modern_motion.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
 import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
 
 class DriverFormScreen extends StatefulWidget {
@@ -100,13 +100,14 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final width = MediaQuery.sizeOf(context).width;
     final twoColumns = width >= 640;
 
     final content = ListView(
       padding: EdgeInsets.all(width < 600 ? 16 : 28),
       children: [
-        AnimatedEntrance(
+        StaggeredEntrance(
           delayMs: 0,
           child: ResponsivePageHeader(
             title: _isEditing ? 'Edit Driver' : 'Register Driver',
@@ -118,130 +119,208 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        AnimatedEntrance(
+        StaggeredEntrance(
           delayMs: 50,
-          child: StarkSurfaceCard(
-            padding: EdgeInsets.all(width < 600 ? 18 : 26),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SectionCardHeader(
-                    icon: Icons.badge_outlined,
-                    title: 'Driver Profile',
-                    subtitle: 'Personal identity, contact, and license validity',
-                  ),
-                  const SizedBox(height: 20),
-                  if (twoColumns)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _buildNameField()),
-                        const SizedBox(width: 16),
-                        Expanded(child: _buildPhoneField()),
-                      ],
-                    )
-                  else ...[
-                    _buildNameField(),
-                    const SizedBox(height: 18),
-                    _buildPhoneField(),
-                  ],
-                  const SizedBox(height: 18),
-                  if (twoColumns)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _buildLicenseField()),
-                        const SizedBox(width: 16),
-                        Expanded(child: _buildStatusField()),
-                      ],
-                    )
-                  else ...[
-                    _buildLicenseField(),
-                    const SizedBox(height: 18),
-                    _buildStatusField(),
-                  ],
-                  const SizedBox(height: 18),
-                  _DriverFieldLabel(
-                    label: 'License Expiry Date (Optional)',
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _isSaving ? null : _pickExpiryDate,
-                            icon: const Icon(Icons.event_outlined, size: 16),
-                            label: Text(
-                              _licenseExpiryDate == null
-                                  ? 'Select License Expiry Date'
-                                  : 'Expires: ${Formatters.displayDate(_licenseExpiryDate)}',
-                            ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: StarkSurfaceCard(
+                padding: EdgeInsets.zero,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Card Header Strip
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: width < 600 ? 18 : 26,
+                          vertical: 18,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.surfaceNested,
+                          border: Border(
+                            bottom: BorderSide(color: p.borderSubtle),
                           ),
                         ),
-                        if (_licenseExpiryDate != null) ...[
-                          const SizedBox(width: 8),
-                          IconButton(
-                            tooltip: 'Clear expiry date',
-                            onPressed: _isSaving
-                                ? null
-                                : () =>
-                                      setState(() => _licenseExpiryDate = null),
-                            icon: const Icon(Icons.clear, size: 18),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  _DriverFieldLabel(
-                    label: 'Notes (Optional)',
-                    child: TextFormField(
-                      controller: _notesController,
-                      maxLines: 3,
-                      maxLength: 500,
-                      decoration: const InputDecoration(
-                        hintText: 'Shift availability, license class, etc.',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  if (_saveError != null) ...[
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppTheme.statusDisconnectedBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppTheme.statusDisconnectedBorder,
+                        child: const SectionCardHeader(
+                          icon: Icons.badge_outlined,
+                          title: 'Driver Profile',
+                          subtitle:
+                              'Personal identity, contact, and license validity',
                         ),
                       ),
-                      child: Text(
-                        _saveError!,
-                        style: const TextStyle(
-                          color: AppTheme.statusDisconnectedText,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                  SizedBox(
-                    height: 46,
-                    child: FilledButton(
-                      onPressed: _isSaving ? null : _save,
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+
+                      // Body
+                      Padding(
+                        padding: EdgeInsets.all(width < 600 ? 18 : 26),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (twoColumns)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: _buildNameField()),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: _buildPhoneField()),
+                                ],
+                              )
+                            else ...[
+                              _buildNameField(),
+                              const SizedBox(height: 18),
+                              _buildPhoneField(),
+                            ],
+                            const SizedBox(height: 18),
+                            if (twoColumns)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: _buildLicenseField()),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: _buildStatusField()),
+                                ],
+                              )
+                            else ...[
+                              _buildLicenseField(),
+                              const SizedBox(height: 18),
+                              _buildStatusField(),
+                            ],
+                            const SizedBox(height: 18),
+                            _DriverFieldLabel(
+                              label: 'LICENSE EXPIRY DATE (OPTIONAL)',
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _isSaving
+                                          ? null
+                                          : _pickExpiryDate,
+                                      icon: const Icon(
+                                        Icons.event_outlined,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        _licenseExpiryDate == null
+                                            ? 'Select License Expiry Date'
+                                            : 'Expires: ${Formatters.displayDate(_licenseExpiryDate)}',
+                                      ),
+                                    ),
+                                  ),
+                                  if (_licenseExpiryDate != null) ...[
+                                    const SizedBox(width: 8),
+                                    IconButton.outlined(
+                                      tooltip: 'Clear expiry date',
+                                      onPressed: _isSaving
+                                          ? null
+                                          : () => setState(
+                                              () => _licenseExpiryDate = null,
+                                            ),
+                                      icon: const Icon(
+                                        Icons.clear_rounded,
+                                        size: 17,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                            )
-                          : const Text('Save Driver'),
-                    ),
+                            ),
+                            const SizedBox(height: 18),
+                            _DriverFieldLabel(
+                              label: 'NOTES (OPTIONAL)',
+                              child: TextFormField(
+                                controller: _notesController,
+                                maxLines: 3,
+                                maxLength: 500,
+                                decoration: const InputDecoration(
+                                  hintText:
+                                      'Shift availability, license class, route permissions…',
+                                ),
+                              ),
+                            ),
+                            AnimatedSize(
+                              duration: StarkTokens.standardDuration,
+                              curve: StarkTokens.easeOut,
+                              child: _saveError != null
+                                  ? Container(
+                                      margin: const EdgeInsets.only(top: 16),
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: p.dangerBg,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: p.dangerBorder,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.error_outline_rounded,
+                                            size: 17,
+                                            color: p.danger,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              _saveError!,
+                                              style: TextStyle(
+                                                color: p.danger,
+                                                fontSize: 12.5,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Sticky-feel Footer Action Bar
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: width < 600 ? 18 : 26,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.surfaceNested,
+                          border: Border(top: BorderSide(color: p.borderSubtle)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _isSaving
+                                  ? null
+                                  : () => Navigator.of(context).pop(),
+                              child: const Text('Cancel'),
+                            ),
+                            const SizedBox(width: 12),
+                            SizedBox(
+                              height: 44,
+                              child: FilledButton.icon(
+                                onPressed: _isSaving ? null : _save,
+                                icon: _isSaving
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(Icons.check_rounded, size: 17),
+                                label: const Text('Save Driver'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -264,7 +343,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
 
   Widget _buildNameField() {
     return _DriverFieldLabel(
-      label: 'Full Name',
+      label: 'FULL NAME',
       child: TextFormField(
         controller: _nameController,
         decoration: const InputDecoration(hintText: 'e.g. Rahim Uddin'),
@@ -277,7 +356,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
 
   Widget _buildPhoneField() {
     return _DriverFieldLabel(
-      label: 'Phone Number',
+      label: 'PHONE NUMBER',
       child: TextFormField(
         controller: _phoneController,
         decoration: const InputDecoration(hintText: 'e.g. +8801711000000'),
@@ -295,7 +374,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
 
   Widget _buildLicenseField() {
     return _DriverFieldLabel(
-      label: 'License Number',
+      label: 'LICENSE NUMBER',
       child: TextFormField(
         controller: _licenseController,
         textCapitalization: TextCapitalization.characters,
@@ -309,7 +388,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
 
   Widget _buildStatusField() {
     return _DriverFieldLabel(
-      label: 'Status',
+      label: 'STATUS',
       child: DropdownButtonFormField<DriverStatus>(
         initialValue: _status,
         items: DriverStatus.values
@@ -331,10 +410,11 @@ class _DriverFieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTheme.fieldLabelStyle()),
+        Text(label, style: StarkTokens.sectionEyebrowStyle(p.mutedInk)),
         const SizedBox(height: 6),
         child,
       ],

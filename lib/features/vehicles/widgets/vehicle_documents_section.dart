@@ -7,7 +7,7 @@ import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/core/utils/web_file_helper.dart';
 import 'package:vms_frontend/features/vehicles/data/vehicle_repository.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
-import 'package:vms_frontend/shared/widgets/modern_motion.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
 class PendingVehicleDocument {
@@ -34,8 +34,9 @@ Future<bool?> showExistingDocumentDialog(
   required VehicleRepository vehicleRepository,
   VehicleDocument? existingDocument,
 }) {
-  return showDialog<bool>(
+  return showScaledDialog<bool>(
     context: context,
+    barrierLabel: 'Close document dialog',
     builder: (_) => _DocumentFormDialog(
       vehicleId: vehicleId,
       vehicleRepository: vehicleRepository,
@@ -48,8 +49,9 @@ Future<PendingVehicleDocument?> showPendingDocumentDialog(
   BuildContext context, {
   PendingVehicleDocument? existingPending,
 }) {
-  return showDialog<PendingVehicleDocument>(
+  return showScaledDialog<PendingVehicleDocument>(
     context: context,
+    barrierLabel: 'Close document dialog',
     builder: (_) => _DocumentFormDialog(existingPending: existingPending),
   );
 }
@@ -76,35 +78,102 @@ Future<void> viewOrDownloadVehicleDocument(
     return;
   }
   if (document.isImage) {
-    await showDialog<void>(
+    await showScaledDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(document.originalFilename),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720, maxHeight: 560),
-          child: InteractiveViewer(
-            child: Image.memory(file.bytes, fit: BoxFit.contain),
+      barrierLabel: 'Close document preview',
+      builder: (dialogContext) {
+        final p = dialogContext.stark;
+        return Dialog(
+          backgroundColor: p.surface,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(StarkTokens.radiusDialog),
+            side: BorderSide(color: p.border),
           ),
-        ),
-        actions: [
-          OutlinedButton.icon(
-            onPressed: () => triggerBytesDownload(
-              file.bytes,
-              document.originalFilename,
-              file.contentType,
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740, maxHeight: 600),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
+                  decoration: BoxDecoration(
+                    color: p.surfaceNested,
+                    border: Border(bottom: BorderSide(color: p.borderSubtle)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.image_outlined, size: 18, color: p.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          document.originalFilename,
+                          overflow: TextOverflow.ellipsis,
+                          style: StarkTokens.displayStyle(
+                            color: p.ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close preview',
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: p.mutedInk,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: Container(
+                    color: p.canvas,
+                    padding: const EdgeInsets.all(16),
+                    child: InteractiveViewer(
+                      child: Image.memory(file.bytes, fit: BoxFit.contain),
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                  decoration: BoxDecoration(
+                    color: p.surfaceNested,
+                    border: Border(top: BorderSide(color: p.borderSubtle)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => triggerBytesDownload(
+                          file.bytes,
+                          document.originalFilename,
+                          file.contentType,
+                        ),
+                        icon: const Icon(Icons.download_rounded, size: 16),
+                        label: const Text('Download'),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            icon: const Icon(Icons.download_rounded, size: 16),
-            label: const Text('Download'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
+        );
+      },
     );
     return;
   }
+
   openBytesInNewTab(file.bytes, file.contentType);
 }
 
@@ -130,7 +199,9 @@ class VehicleDocumentsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return StarkSurfaceCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -152,43 +223,61 @@ class VehicleDocumentsCard extends StatelessWidget {
               StatusPill(
                 label: 'Expired: ${docList.expiredCount}',
                 backgroundColor: docList.expiredCount > 0
-                    ? AppTheme.statusDisconnectedBg
-                    : AppTheme.statusDisabledBg,
-                textColor: docList.expiredCount > 0
-                    ? AppTheme.statusDisconnectedText
-                    : AppTheme.statusDisabledText,
+                    ? p.dangerBg
+                    : p.neutralBg,
+                textColor: docList.expiredCount > 0 ? p.danger : p.neutral,
+                borderColor: docList.expiredCount > 0
+                    ? p.dangerBorder
+                    : p.neutralBorder,
+                showDot: docList.expiredCount > 0,
+                pulse: docList.expiredCount > 0,
               ),
               StatusPill(
                 label:
                     'Expiring (≤${docList.expiringSoonDays}d): ${docList.expiringSoonCount}',
                 backgroundColor: docList.expiringSoonCount > 0
-                    ? AppTheme.statusWarningBg
-                    : AppTheme.statusDisabledBg,
+                    ? p.warningBg
+                    : p.neutralBg,
                 textColor: docList.expiringSoonCount > 0
-                    ? AppTheme.statusWarningText
-                    : AppTheme.statusDisabledText,
+                    ? p.warning
+                    : p.neutral,
+                borderColor: docList.expiringSoonCount > 0
+                    ? p.warningBorder
+                    : p.neutralBorder,
               ),
               StatusPill(
                 label: 'Valid: ${docList.validCount}',
-                backgroundColor: AppTheme.statusConnectedBg,
-                textColor: AppTheme.statusConnectedText,
+                backgroundColor: p.successBg,
+                textColor: p.success,
+                borderColor: p.successBorder,
               ),
               StatusPill(
                 label: 'No expiry: ${docList.noExpiryCount}',
-                backgroundColor: AppTheme.statusDisabledBg,
-                textColor: AppTheme.statusDisabledText,
+                backgroundColor: p.neutralBg,
+                textColor: p.neutral,
+                borderColor: p.neutralBorder,
               ),
             ],
           ),
           const SizedBox(height: 14),
-          const Divider(),
+          Divider(color: p.borderSubtle, height: 1),
           if (docList.documents.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 28),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
-                child: Text(
-                  'No documents uploaded for this vehicle yet.',
-                  style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.folder_open_rounded,
+                      size: 26,
+                      color: p.subtleInk,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'No documents uploaded for this vehicle yet.',
+                      style: TextStyle(color: p.mutedInk, fontSize: 13),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -198,12 +287,14 @@ class VehicleDocumentsCard extends StatelessWidget {
               child: Column(
                 children: docList.documents.map((doc) {
                   return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: AppTheme.surfaceAlt,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.borderSubtle),
+                      color: p.surfaceNested,
+                      borderRadius: BorderRadius.circular(
+                        StarkTokens.radiusNested,
+                      ),
+                      border: Border.all(color: p.borderSubtle),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,15 +303,16 @@ class VehicleDocumentsCard extends StatelessWidget {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppTheme.starkBlueLight,
+                            color: p.primarySoft,
                             borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: p.primaryBorder),
                           ),
                           child: Icon(
                             doc.isPdf
                                 ? Icons.picture_as_pdf_outlined
                                 : Icons.image_outlined,
                             size: 19,
-                            color: AppTheme.starkBlue,
+                            color: p.primary,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -235,8 +327,8 @@ class VehicleDocumentsCard extends StatelessWidget {
                                 children: [
                                   Text(
                                     doc.documentType.label,
-                                    style: AppTheme.displayStyle(
-                                      color: AppTheme.ink,
+                                    style: StarkTokens.displayStyle(
+                                      color: p.ink,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13.5,
                                     ),
@@ -247,33 +339,47 @@ class VehicleDocumentsCard extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${doc.originalFilename} • ${Formatters.fileSize(doc.fileSize)} • Uploaded ${Formatters.displayDateTime(doc.uploadedAt)}',
-                                style: const TextStyle(
-                                  color: AppTheme.mutedInk,
-                                  fontSize: 12,
+                              const SizedBox(height: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
-                              ),
-                              if (doc.expiryDate != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    'Expiry Date: ${Formatters.displayDate(doc.expiryDate)}',
-                                    style: const TextStyle(
-                                      color: AppTheme.ink,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: p.surface,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: p.borderSubtle),
+                                ),
+                                child: Text(
+                                  '${doc.originalFilename} • ${Formatters.fileSize(doc.fileSize)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: StarkTokens.monoStyle(
+                                    color: p.mutedInk,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Uploaded ${Formatters.displayDateTime(doc.uploadedAt)}'
+                                '${doc.expiryDate != null ? ' • Expires ${Formatters.displayDate(doc.expiryDate)}' : ''}',
+                                style: TextStyle(
+                                  color: p.subtleInk,
+                                  fontSize: 11.5,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
                               if (doc.notes != null && doc.notes!.isNotEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 2),
+                                  padding: const EdgeInsets.only(top: 4),
                                   child: Text(
                                     doc.notes!,
-                                    style: const TextStyle(
-                                      color: AppTheme.subtleInk,
+                                    style: TextStyle(
+                                      color: p.mutedInk,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -281,44 +387,49 @@ class VehicleDocumentsCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        const SizedBox(width: 6),
+                        Wrap(
+                          spacing: 2,
                           children: [
                             IconButton(
                               tooltip: 'View document',
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.visibility_outlined,
-                                size: 18,
-                                color: AppTheme.starkBlue,
+                                size: 17,
+                                color: p.primary,
                               ),
                               onPressed: isBusy ? null : () => onView(doc),
+                              visualDensity: VisualDensity.compact,
                             ),
                             IconButton(
                               tooltip: 'Download document',
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.download_rounded,
-                                size: 18,
-                                color: AppTheme.ink,
+                                size: 17,
+                                color: p.ink,
                               ),
                               onPressed: isBusy ? null : () => onDownload(doc),
+                              visualDensity: VisualDensity.compact,
                             ),
                             IconButton(
                               tooltip: 'Edit document',
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.edit_outlined,
-                                size: 18,
-                                color: AppTheme.starkBlue,
+                                size: 17,
+                                color: p.primary,
                               ),
                               onPressed: isBusy ? null : () => onEdit(doc),
+                              visualDensity: VisualDensity.compact,
                             ),
                             IconButton(
                               tooltip: 'Delete document',
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.delete_outline_rounded,
-                                size: 18,
-                                color: AppTheme.statusDisconnectedText,
+                                size: 17,
+                                color: p.danger,
                               ),
                               onPressed: isBusy ? null : () => onDelete(doc),
+                              visualDensity: VisualDensity.compact,
                             ),
                           ],
                         ),
@@ -522,6 +633,7 @@ class _DocumentFormDialogState extends State<_DocumentFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     final title = _isEditingExisting || _isEditingPending
         ? 'Edit Vehicle Document'
         : 'Upload Vehicle Document';
@@ -531,112 +643,287 @@ class _DocumentFormDialogState extends State<_DocumentFormDialog> {
         ? 'Upload'
         : 'Attach Document';
 
-    return AlertDialog(
-      title: Text(title),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DropdownButtonFormField<DocumentType>(
-                initialValue: _documentType,
-                decoration: const InputDecoration(labelText: 'Document Type'),
-                items: DocumentType.values
-                    .map(
-                      (t) => DropdownMenuItem(value: t, child: Text(t.label)),
-                    )
-                    .toList(),
-                onChanged: _isUploading
-                    ? null
-                    : (val) {
-                        if (val != null) setState(() => _documentType = val);
-                      },
+    return Dialog(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(StarkTokens.radiusDialog),
+        side: BorderSide(color: p.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 468, maxHeight: 650),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Sticky Header
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
+              decoration: BoxDecoration(
+                color: p.surfaceNested,
+                border: Border(bottom: BorderSide(color: p.borderSubtle)),
               ),
-              const SizedBox(height: 14),
-              Row(
+              child: Row(
                 children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: p.primarySoft,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(
+                      Icons.upload_file_rounded,
+                      size: 18,
+                      color: p.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _isUploading ? null : _pickDate,
-                      icon: const Icon(Icons.event_outlined, size: 16),
-                      label: Text(
-                        _expiryDate == null
-                            ? 'Set Expiry Date (Optional)'
-                            : 'Expires: ${Formatters.displayDate(_expiryDate)}',
+                    child: Text(
+                      title,
+                      style: StarkTokens.displayStyle(
+                        color: p.ink,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                  if (_expiryDate != null) ...[
-                    const SizedBox(width: 6),
-                    IconButton(
-                      tooltip: 'Clear expiry date',
-                      onPressed: _isUploading
-                          ? null
-                          : () => setState(() => _expiryDate = null),
-                      icon: const Icon(Icons.clear, size: 18),
-                    ),
-                  ],
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: _isUploading
+                        ? null
+                        : () => Navigator.pop(context),
+                    icon: Icon(Icons.close_rounded, size: 18, color: p.mutedInk),
+                  ),
                 ],
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _notesController,
-                enabled: !_isUploading,
-                maxLines: 2,
-                maxLength: 500,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (Optional)',
-                  hintText: 'Policy number, issuing authority, etc.',
+            ),
+
+            // Scrollable Form Body
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<DocumentType>(
+                      initialValue: _documentType,
+                      decoration: const InputDecoration(
+                        labelText: 'Document Type',
+                      ),
+                      items: DocumentType.values
+                          .map(
+                            (t) =>
+                                DropdownMenuItem(value: t, child: Text(t.label)),
+                          )
+                          .toList(),
+                      onChanged: _isUploading
+                          ? null
+                          : (val) {
+                              if (val != null) {
+                                setState(() => _documentType = val);
+                              }
+                            },
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _isUploading ? null : _pickDate,
+                            icon: const Icon(Icons.event_outlined, size: 16),
+                            label: Text(
+                              _expiryDate == null
+                                  ? 'Set Expiry Date (Optional)'
+                                  : 'Expires: ${Formatters.displayDate(_expiryDate)}',
+                            ),
+                          ),
+                        ),
+                        if (_expiryDate != null) ...[
+                          const SizedBox(width: 8),
+                          IconButton.outlined(
+                            tooltip: 'Clear expiry date',
+                            onPressed: _isUploading
+                                ? null
+                                : () => setState(() => _expiryDate = null),
+                            icon: const Icon(Icons.clear_rounded, size: 17),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _notesController,
+                      enabled: !_isUploading,
+                      maxLines: 2,
+                      maxLength: 500,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes (Optional)',
+                        hintText: 'Policy number, issuing authority, etc.',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Dropzone-style File Upload Card
+                    InkWell(
+                      onTap: _isUploading ? null : _pickFile,
+                      borderRadius: BorderRadius.circular(
+                        StarkTokens.radiusNested,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: _pickedFile != null
+                              ? p.primarySoft
+                              : p.surfaceNested,
+                          borderRadius: BorderRadius.circular(
+                            StarkTokens.radiusNested,
+                          ),
+                          border: Border.all(
+                            color: _pickedFile != null
+                                ? p.primaryBorder
+                                : p.border,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: p.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: p.border),
+                              ),
+                              child: Icon(
+                                _pickedFile != null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.cloud_upload_outlined,
+                                size: 20,
+                                color: _pickedFile != null
+                                    ? p.primary
+                                    : p.mutedInk,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            if (_pickedFile != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: p.surface,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: p.primaryBorder),
+                                ),
+                                child: Text(
+                                  '${_pickedFile!.filename} (${Formatters.fileSize(_pickedFile!.bytes.length)})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: StarkTokens.monoStyle(
+                                    color: p.primary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              )
+                            else if (_isEditingExisting)
+                              Text(
+                                'Keep "${widget.existingDocument!.originalFilename}" or click to replace',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: p.ink,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              )
+                            else ...[
+                              Text(
+                                'Click to select vehicle document',
+                                style: TextStyle(
+                                  color: p.ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'PDF, PNG, JPG, or WEBP • Maximum 10 MB',
+                                style: TextStyle(
+                                  color: p.subtleInk,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    AnimatedSize(
+                      duration: StarkTokens.standardDuration,
+                      curve: StarkTokens.easeOut,
+                      child: _error != null
+                          ? Container(
+                              margin: const EdgeInsets.only(top: 12),
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: p.dangerBg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: p.dangerBorder),
+                              ),
+                              child: Text(
+                                _error!,
+                                style: TextStyle(color: p.danger, fontSize: 12),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _isUploading ? null : _pickFile,
-                icon: const Icon(Icons.attach_file_rounded, size: 17),
-                label: Text(
-                  _pickedFile != null
-                      ? '${_pickedFile!.filename} (${Formatters.fileSize(_pickedFile!.bytes.length)})'
-                      : _isEditingExisting
-                      ? 'Keep "${widget.existingDocument!.originalFilename}" or choose replacement'
-                      : 'Choose File (PDF, PNG, JPG, WEBP • max 10 MB)',
-                  overflow: TextOverflow.ellipsis,
-                ),
+            ),
+
+            // Sticky Footer
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              decoration: BoxDecoration(
+                color: p.surfaceNested,
+                border: Border(top: BorderSide(color: p.borderSubtle)),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    color: AppTheme.statusDisconnectedText,
-                    fontSize: 12,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: _isUploading
+                        ? null
+                        : () => Navigator.pop(context),
+                    child: const Text('Cancel'),
                   ),
-                ),
-              ],
-            ],
-          ),
+                  const SizedBox(width: 10),
+                  FilledButton(
+                    onPressed: _isUploading ? null : _submit,
+                    child: _isUploading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(submitLabel),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        OutlinedButton(
-          onPressed: _isUploading ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _isUploading ? null : _submit,
-          child: _isUploading
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(submitLabel),
-        ),
-      ],
     );
   }
 }

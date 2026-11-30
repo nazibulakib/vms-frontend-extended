@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:vms_frontend/core/theme/app_theme.dart';
+import 'package:vms_frontend/core/theme/design_tokens.dart';
 
-/// Reusable centralized error state widget with retry action.
+/// Reusable centralized error state widget with adaptive styling & retry CTA.
 class ErrorView extends StatelessWidget {
   final String title;
   final String message;
@@ -16,6 +16,7 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -28,22 +29,21 @@ class ErrorView extends StatelessWidget {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: AppTheme.statusDisconnectedBg,
+                  color: p.dangerBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppTheme.statusDisconnectedBorder,
-                  ),
+                  border: Border.all(color: p.dangerBorder),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.error_outline_rounded,
                   size: 28,
-                  color: AppTheme.statusDisconnectedText,
+                  color: p.danger,
                 ),
               ),
               const SizedBox(height: 16),
               Text(
                 title,
-                style: AppTheme.displayStyle(
+                style: StarkTokens.displayStyle(
+                  color: p.ink,
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
@@ -52,11 +52,7 @@ class ErrorView extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 message,
-                style: const TextStyle(
-                  color: AppTheme.mutedInk,
-                  fontSize: 13,
-                  height: 1.5,
-                ),
+                style: TextStyle(color: p.mutedInk, fontSize: 13, height: 1.5),
                 textAlign: TextAlign.center,
               ),
               if (onRetry != null) ...[

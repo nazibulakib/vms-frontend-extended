@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:vms_frontend/core/theme/app_theme.dart';
+import 'package:vms_frontend/core/theme/design_tokens.dart';
 
 /// Accessible progress state for requests that may be delayed by a cold start.
 class ServerRequestProgress extends StatefulWidget {
@@ -34,6 +34,7 @@ class _ServerRequestProgressState extends State<ServerRequestProgress> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Semantics(
       liveRegion: true,
       label: _showWaitMessage
@@ -42,17 +43,18 @@ class _ServerRequestProgressState extends State<ServerRequestProgress> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(
+          SizedBox(
             width: 30,
             height: 30,
             child: CircularProgressIndicator(
               strokeWidth: 2.8,
+              color: p.primary,
               semanticsLabel: 'Request in progress',
             ),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
+            duration: StarkTokens.standardDuration,
+            curve: StarkTokens.easeOut,
             child: _showWaitMessage
                 ? Padding(
                     padding: const EdgeInsets.only(top: 16),
@@ -61,27 +63,25 @@ class _ServerRequestProgressState extends State<ServerRequestProgress> {
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppTheme.statusWarningBg,
+                          color: p.warningBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppTheme.statusWarningBorder,
-                          ),
+                          border: Border.all(color: p.warningBorder),
                         ),
-                        child: const Row(
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
                               Icons.schedule_rounded,
-                              color: AppTheme.statusWarningText,
+                              color: p.warning,
                               size: 18,
                             ),
-                            SizedBox(width: 10),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 _waitMessage,
                                 textAlign: TextAlign.left,
                                 style: TextStyle(
-                                  color: AppTheme.statusWarningText,
+                                  color: p.warning,
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
                                   height: 1.45,

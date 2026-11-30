@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:vms_frontend/core/theme/app_theme.dart';
@@ -6,9 +7,9 @@ import 'package:vms_frontend/core/utils/formatters.dart';
 import 'package:vms_frontend/features/drivers/driver.dart';
 import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/shared/widgets/error_view.dart';
-import 'package:vms_frontend/shared/widgets/loading_indicator.dart';
-import 'package:vms_frontend/shared/widgets/modern_motion.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
 import 'package:vms_frontend/shared/widgets/pagination_bar.dart';
+import 'package:vms_frontend/shared/widgets/skeleton_loaders.dart';
 import 'package:vms_frontend/shared/widgets/status_badge.dart';
 
 class DriverListScreen extends StatefulWidget {
@@ -78,6 +79,7 @@ class _DriverListScreenState extends State<DriverListScreen> {
   }
 
   void _onSearchChanged(String value) {
+    setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;
@@ -106,6 +108,16 @@ class _DriverListScreenState extends State<DriverListScreen> {
     }
   }
 
+  void _toggleSortColumn(String sortBy) {
+    final isSame = widget.query.sortBy == sortBy;
+    final nextDir = isSame
+        ? (widget.query.sortDir == 'asc' ? 'desc' : 'asc')
+        : 'asc';
+    widget.onQueryChanged(
+      widget.query.copyWith(sortBy: sortBy, sortDir: nextDir, page: 0),
+    );
+  }
+
   bool get _hasActiveFilters =>
       widget.query.search.trim().isNotEmpty ||
       widget.query.status != null ||
@@ -113,18 +125,31 @@ class _DriverListScreenState extends State<DriverListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final isDesktop = width >= 900;
-        final padding = width < 600 ? 16.0 : 28.0;
+        final isCompact = width < 600;
+        final padding = isCompact ? 16.0 : 28.0;
         final items = widget.result?.items ?? const <Driver>[];
         final totalElements = widget.result?.totalElements ?? 0;
+
+        int activeCount = 0;
+        int inactiveCount = 0;
+        for (final d in items) {
+          switch (d.statusEnum) {
+            case DriverStatus.active:
+              activeCount++;
+            case DriverStatus.inactive:
+              inactiveCount++;
+          }
+        }
 
         return ListView(
           padding: EdgeInsets.all(padding),
           children: [
-            AnimatedEntrance(
+            StaggeredEntrance(
               delayMs: 0,
               child: ResponsivePageHeader(
                 title: 'Drivers',
@@ -132,228 +157,271 @@ class _DriverListScreenState extends State<DriverListScreen> {
                 actions: [
                   FilledButton.icon(
                     onPressed: widget.onCreate,
-                    icon: const Icon(Icons.add, size: 17),
+                    icon: const Icon(Icons.add_rounded, size: 17),
                     label: const Text('New Driver'),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 18),
-            AnimatedEntrance(
-              delayMs: 60,
+            StaggeredEntrance(
+              delayMs: 50,
               child: StarkSurfaceCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        spacing: 12,
-                        runSpacing: 10,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SizedBox(
-                            width: width < 600 ? width - 64 : 250,
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: _onSearchChanged,
-                              onSubmitted: (val) {
-                                _debounce?.cancel();
-                                widget.onQueryChanged(
-                                  widget.query.copyWith(search: val, page: 0),
-                                );
-                              },
-                              decoration: InputDecoration(
-                                hintText: 'Search name, license, phone...',
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                                suffixIcon: _searchController.text.isNotEmpty
-                                    ? IconButton(
-                                        tooltip: 'Clear search',
-                                        icon: const Icon(Icons.close, size: 16),
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          widget.onQueryChanged(
-                                            widget.query.copyWith(
-                                              search: '',
-                                              page: 0,
-                                            ),
-                                          );
-                                        },
-                                      )
-                                    : const Icon(
-                                        Icons.search,
-                                        size: 18,
-                                        color: AppTheme.mutedInk,
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 10,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: isCompact ? width - 64 : 250,
+                                child: TextField(
+                                  controller: _searchController,
+                                  onChanged: _onSearchChanged,
+                                  onSubmitted: (val) {
+                                    _debounce?.cancel();
+                                    widget.onQueryChanged(
+                                      widget.query.copyWith(
+                                        search: val,
+                                        page: 0,
                                       ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: width < 600 ? (width - 76) / 2 : 155,
-                            child: DropdownButtonFormField<DriverStatus?>(
-                              initialValue: widget.query.status,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Status',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                              ),
-                              items: [
-                                const DropdownMenuItem<DriverStatus?>(
-                                  value: null,
-                                  child: Text('All Statuses'),
-                                ),
-                                ...DriverStatus.values.map(
-                                  (s) => DropdownMenuItem<DriverStatus?>(
-                                    value: s,
-                                    child: Text(s.label),
+                                    );
+                                  },
+                                  decoration: InputDecoration(
+                                    hintText: 'Search name, license, phone…',
+                                    prefixIcon: Icon(
+                                      Icons.search_rounded,
+                                      size: 18,
+                                      color: p.subtleInk,
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 11,
+                                    ),
+                                    suffixIcon: AnimatedSwitcher(
+                                      duration: StarkTokens.microDuration,
+                                      child: _searchController.text.isNotEmpty
+                                          ? IconButton(
+                                              key: const ValueKey('clear'),
+                                              tooltip: 'Clear search',
+                                              icon: const Icon(
+                                                Icons.close_rounded,
+                                                size: 16,
+                                              ),
+                                              onPressed: () {
+                                                _debounce?.cancel();
+                                                _searchController.clear();
+                                                setState(() {});
+                                                widget.onQueryChanged(
+                                                  widget.query.copyWith(
+                                                    search: '',
+                                                    page: 0,
+                                                  ),
+                                                );
+                                              },
+                                            )
+                                          : const SizedBox.shrink(
+                                              key: ValueKey('empty'),
+                                            ),
+                                    ),
                                   ),
                                 ),
-                              ],
-                              onChanged: (val) => widget.onQueryChanged(
-                                widget.query.copyWith(
-                                  status: val,
-                                  clearStatus: val == null,
-                                  page: 0,
-                                ),
                               ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: width < 600 ? (width - 76) / 2 : 165,
-                            child: DropdownButtonFormField<bool?>(
-                              initialValue: widget.query.assigned,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Assignment',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                              ),
-                              items: const [
-                                DropdownMenuItem<bool?>(
-                                  value: null,
-                                  child: Text('All Drivers'),
-                                ),
-                                DropdownMenuItem<bool?>(
-                                  value: true,
-                                  child: Text('Assigned'),
-                                ),
-                                DropdownMenuItem<bool?>(
-                                  value: false,
-                                  child: Text('Unassigned'),
-                                ),
-                              ],
-                              onChanged: (val) => widget.onQueryChanged(
-                                widget.query.copyWith(
-                                  assigned: val,
-                                  clearAssigned: val == null,
-                                  page: 0,
-                                ),
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: width < 600 ? (width - 76) / 2 : 165,
-                            child: DropdownButtonFormField<String>(
-                              initialValue: widget.query.sortBy,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Sort by',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 10,
-                                ),
-                              ),
-                              items: _sortOptions
-                                  .map(
-                                    (opt) => DropdownMenuItem<String>(
-                                      value: opt.$1,
-                                      child: Text(opt.$2),
+                              SizedBox(
+                                width: isCompact ? (width - 76) / 2 : 165,
+                                child: DropdownButtonFormField<bool?>(
+                                  initialValue: widget.query.assigned,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Assignment',
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 11,
                                     ),
-                                  )
-                                  .toList(),
-                              onChanged: (val) {
-                                if (val != null) {
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem<bool?>(
+                                      value: null,
+                                      child: Text('All Drivers'),
+                                    ),
+                                    DropdownMenuItem<bool?>(
+                                      value: true,
+                                      child: Text('Assigned'),
+                                    ),
+                                    DropdownMenuItem<bool?>(
+                                      value: false,
+                                      child: Text('Unassigned'),
+                                    ),
+                                  ],
+                                  onChanged: (val) => widget.onQueryChanged(
+                                    widget.query.copyWith(
+                                      assigned: val,
+                                      clearAssigned: val == null,
+                                      page: 0,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: isCompact ? (width - 76) / 2 : 170,
+                                child: DropdownButtonFormField<String>(
+                                  initialValue: widget.query.sortBy,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Sort by',
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 11,
+                                    ),
+                                  ),
+                                  items: _sortOptions
+                                      .map(
+                                        (opt) => DropdownMenuItem<String>(
+                                          value: opt.$1,
+                                          child: Text(opt.$2),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      widget.onQueryChanged(
+                                        widget.query.copyWith(
+                                          sortBy: val,
+                                          page: 0,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ),
+                              IconButton.outlined(
+                                tooltip: widget.query.sortDir == 'asc'
+                                    ? 'Sort Ascending'
+                                    : 'Sort Descending',
+                                onPressed: () {
+                                  final next = widget.query.sortDir == 'asc'
+                                      ? 'desc'
+                                      : 'asc';
                                   widget.onQueryChanged(
                                     widget.query.copyWith(
-                                      sortBy: val,
+                                      sortDir: next,
                                       page: 0,
                                     ),
                                   );
-                                }
-                              },
-                            ),
-                          ),
-                          IconButton.outlined(
-                            tooltip: widget.query.sortDir == 'asc'
-                                ? 'Ascending'
-                                : 'Descending',
-                            onPressed: () {
-                              final next = widget.query.sortDir == 'asc'
-                                  ? 'desc'
-                                  : 'asc';
-                              widget.onQueryChanged(
-                                widget.query.copyWith(sortDir: next, page: 0),
-                              );
-                            },
-                            icon: Icon(
-                              widget.query.sortDir == 'asc'
-                                  ? Icons.arrow_upward_rounded
-                                  : Icons.arrow_downward_rounded,
-                              size: 18,
-                            ),
-                            style: IconButton.styleFrom(
-                              side: const BorderSide(color: AppTheme.border),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                },
+                                icon: AnimatedRotation(
+                                  turns: widget.query.sortDir == 'asc'
+                                      ? 0.0
+                                      : 0.5,
+                                  duration: StarkTokens.microDuration,
+                                  curve: StarkTokens.easeOut,
+                                  child: Icon(
+                                    Icons.arrow_upward_rounded,
+                                    size: 18,
+                                    color: p.ink,
+                                  ),
+                                ),
                               ),
-                            ),
+                              IconButton.outlined(
+                                tooltip: 'Refresh drivers',
+                                onPressed: _isRefreshing ? null : _refresh,
+                                icon: _isRefreshing
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.refresh_rounded,
+                                        size: 18,
+                                      ),
+                              ),
+                              if (_hasActiveFilters)
+                                TextButton.icon(
+                                  onPressed: _resetFilters,
+                                  icon: const Icon(
+                                    Icons.filter_alt_off_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Clear filters'),
+                                ),
+                            ],
                           ),
-                          IconButton.outlined(
-                            tooltip: 'Refresh drivers',
-                            onPressed: _isRefreshing ? null : _refresh,
-                            icon: _isRefreshing
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                          const SizedBox(height: 12),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _DriverFilterPill(
+                                  label: 'All Drivers',
+                                  count: widget.query.status == null
+                                      ? totalElements
+                                      : null,
+                                  selected: widget.query.status == null,
+                                  onTap: () => widget.onQueryChanged(
+                                    widget.query.copyWith(
+                                      clearStatus: true,
+                                      page: 0,
                                     ),
-                                  )
-                                : const Icon(Icons.refresh_rounded, size: 18),
-                            style: IconButton.styleFrom(
-                              side: const BorderSide(color: AppTheme.border),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                _DriverFilterPill(
+                                  label: 'Active',
+                                  count: widget.query.status == null
+                                      ? activeCount
+                                      : null,
+                                  accentColor: p.success,
+                                  selected:
+                                      widget.query.status ==
+                                      DriverStatus.active,
+                                  onTap: () => widget.onQueryChanged(
+                                    widget.query.copyWith(
+                                      status: DriverStatus.active,
+                                      page: 0,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                _DriverFilterPill(
+                                  label: 'Inactive',
+                                  count: widget.query.status == null
+                                      ? inactiveCount
+                                      : null,
+                                  accentColor: p.neutral,
+                                  selected:
+                                      widget.query.status ==
+                                      DriverStatus.inactive,
+                                  onTap: () => widget.onQueryChanged(
+                                    widget.query.copyWith(
+                                      status: DriverStatus.inactive,
+                                      page: 0,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          if (_hasActiveFilters)
-                            TextButton(
-                              onPressed: _resetFilters,
-                              child: const Text('Clear filters'),
-                            ),
                         ],
                       ),
                     ),
-                    const Divider(),
+                    Divider(color: p.borderSubtle, height: 1),
                     if (widget.isLoading && widget.result == null)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 48),
-                        child: LoadingIndicator(message: 'Loading drivers…'),
-                      )
+                      TableSkeletonLoader(isDesktop: isDesktop)
                     else if (widget.errorMessage != null &&
                         widget.result == null)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        padding: const EdgeInsets.symmetric(vertical: 28),
                         child: ErrorView(
                           title: 'Could not load drivers',
                           message: widget.errorMessage!,
@@ -370,6 +438,10 @@ class _DriverListScreenState extends State<DriverListScreen> {
                       if (isDesktop)
                         _DriverDesktopTable(
                           drivers: items,
+                          minTableWidth: math.max(980, width - (padding * 2)),
+                          sortBy: widget.query.sortBy,
+                          sortDir: widget.query.sortDir,
+                          onSortColumn: _toggleSortColumn,
                           onView: widget.onView,
                           onEdit: widget.onEdit,
                           onDelete: widget.onDelete,
@@ -377,7 +449,7 @@ class _DriverListScreenState extends State<DriverListScreen> {
                         )
                       else
                         Padding(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(14),
                           child: _DriverMobileCards(
                             drivers: items,
                             onView: widget.onView,
@@ -386,7 +458,7 @@ class _DriverListScreenState extends State<DriverListScreen> {
                             onOpenVehicle: widget.onOpenVehicle,
                           ),
                         ),
-                      const Divider(),
+                      Divider(color: p.borderSubtle, height: 1),
                       PaginationBar(
                         page: widget.result?.page ?? 0,
                         size: widget.result?.size ?? widget.query.size,
@@ -395,8 +467,9 @@ class _DriverListScreenState extends State<DriverListScreen> {
                         hasPrevious: widget.result?.hasPrevious ?? false,
                         hasNext: widget.result?.hasNext ?? false,
                         itemLabel: totalElements == 1 ? 'driver' : 'drivers',
-                        onPageChanged: (p) =>
-                            widget.onQueryChanged(widget.query.copyWith(page: p)),
+                        onPageChanged: (p) => widget.onQueryChanged(
+                          widget.query.copyWith(page: p),
+                        ),
                         onSizeChanged: (s) => widget.onQueryChanged(
                           widget.query.copyWith(size: s, page: 0),
                         ),
@@ -413,9 +486,93 @@ class _DriverListScreenState extends State<DriverListScreen> {
   }
 }
 
+class _DriverFilterPill extends StatelessWidget {
+  const _DriverFilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.count,
+    this.accentColor,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int? count;
+  final Color? accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.stark;
+    final fg = selected ? (accentColor ?? p.primary) : p.mutedInk;
+    final bg = selected
+        ? (accentColor ?? p.primary).withValues(alpha: 0.12)
+        : p.surfaceNested;
+    final border = selected
+        ? (accentColor ?? p.primary).withValues(alpha: 0.35)
+        : p.border;
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(StarkTokens.radiusPill),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(StarkTokens.radiusPill),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (accentColor != null) ...[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    color: fg.withValues(alpha: 0.78),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DriverDesktopTable extends StatelessWidget {
   const _DriverDesktopTable({
     required this.drivers,
+    required this.minTableWidth,
+    required this.sortBy,
+    required this.sortDir,
+    required this.onSortColumn,
     required this.onView,
     required this.onEdit,
     required this.onDelete,
@@ -423,6 +580,10 @@ class _DriverDesktopTable extends StatelessWidget {
   });
 
   final List<Driver> drivers;
+  final double minTableWidth;
+  final String sortBy;
+  final String sortDir;
+  final ValueChanged<String> onSortColumn;
   final ValueChanged<Driver> onView;
   final ValueChanged<Driver> onEdit;
   final ValueChanged<Driver> onDelete;
@@ -430,148 +591,349 @@ class _DriverDesktopTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 920),
-        child: DataTable(
-          horizontalMargin: 16,
-          columnSpacing: 24,
-          headingRowHeight: 44,
-          dataRowMinHeight: 56,
-          dataRowMaxHeight: 62,
-          headingTextStyle: const TextStyle(
-            color: AppTheme.mutedInk,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.35,
-          ),
-          columns: const [
-            DataColumn(label: Text('Driver Name')),
-            DataColumn(label: Text('License Number')),
-            DataColumn(label: Text('Phone')),
-            DataColumn(label: Text('Assigned Vehicle')),
-            DataColumn(label: Text('Status')),
-            DataColumn(label: Text('Actions')),
-          ],
-          rows: drivers.map((driver) {
-            final assigned = driver.assignedVehicle;
-            return DataRow(
-              cells: [
-                DataCell(
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () => onView(driver),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 2,
-                        vertical: 4,
-                      ),
+      child: SizedBox(
+        width: minTableWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: p.surfaceNested,
+                border: Border(bottom: BorderSide(color: p.borderSubtle)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 20,
+                    child: _DriverSortHeader(
+                      label: 'DRIVER NAME',
+                      active: sortBy == 'fullName',
+                      isAsc: sortDir == 'asc',
+                      onTap: () => onSortColumn('fullName'),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 20,
+                    child: _DriverSortHeader(
+                      label: 'LICENSE NUMBER',
+                      active: sortBy == 'licenseNumber',
+                      isAsc: sortDir == 'asc',
+                      onTap: () => onSortColumn('licenseNumber'),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 16,
+                    child: Text(
+                      'PHONE',
+                      style: StarkTokens.sectionEyebrowStyle(p.mutedInk),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 22,
+                    child: Text(
+                      'ASSIGNED VEHICLE',
+                      style: StarkTokens.sectionEyebrowStyle(p.mutedInk),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 12,
+                    child: _DriverSortHeader(
+                      label: 'STATUS',
+                      active: sortBy == 'status',
+                      isAsc: sortDir == 'asc',
+                      onTap: () => onSortColumn('status'),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 14,
+                    child: Align(
+                      alignment: Alignment.centerRight,
                       child: Text(
-                        driver.fullName,
-                        style: const TextStyle(
-                          color: AppTheme.starkBlue,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
-                        ),
+                        'ACTIONS',
+                        style: StarkTokens.sectionEyebrowStyle(p.mutedInk),
                       ),
                     ),
                   ),
-                ),
-                DataCell(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        driver.licenseNumber,
-                        style: AppTheme.monoStyle(
-                          color: AppTheme.ink,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                      if (driver.licenseExpiryDate != null)
-                        Text(
-                          'Exp: ${Formatters.displayDate(driver.licenseExpiryDate)}',
-                          style: const TextStyle(
-                            color: AppTheme.mutedInk,
-                            fontSize: 11,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    driver.phone,
-                    style: const TextStyle(
-                      color: AppTheme.mutedInk,
-                      fontSize: 13,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                DataCell(
-                  assigned != null
-                      ? CodePillBadge(
-                          label: '${assigned.vehicleNumber} • ${assigned.brand}',
-                          onTap: onOpenVehicle != null
-                              ? () => onOpenVehicle!(assigned.id)
-                              : null,
-                          fontSize: 11.5,
-                        )
-                      : const Text(
-                          'Unassigned',
-                          style: TextStyle(
-                            color: AppTheme.subtleInk,
-                            fontSize: 12,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                ),
-                DataCell(DriverStatusBadge(status: driver.status)),
-                DataCell(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'View driver',
-                        icon: const Icon(
-                          Icons.visibility_outlined,
-                          size: 18,
-                          color: AppTheme.ink,
-                        ),
-                        onPressed: () => onView(driver),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      IconButton(
-                        tooltip: 'Edit driver',
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppTheme.starkBlue,
-                        ),
-                        onPressed: () => onEdit(driver),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      IconButton(
-                        tooltip: 'Delete driver',
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: AppTheme.statusDisconnectedText,
-                        ),
-                        onPressed: () => onDelete(driver),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
+                ],
+              ),
+            ),
+            for (var i = 0; i < drivers.length; i++)
+              _DriverTableRow(
+                driver: drivers[i],
+                showBottomDivider: i < drivers.length - 1,
+                onView: () => onView(drivers[i]),
+                onEdit: () => onEdit(drivers[i]),
+                onDelete: () => onDelete(drivers[i]),
+                onOpenVehicle: onOpenVehicle,
+              ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _DriverSortHeader extends StatelessWidget {
+  const _DriverSortHeader({
+    required this.label,
+    required this.active,
+    required this.isAsc,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final bool isAsc;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.stark;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: StarkTokens.sectionEyebrowStyle(
+                active ? p.primary : p.mutedInk,
+              ),
+            ),
+            if (active) ...[
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: isAsc ? 0.0 : 0.5,
+                duration: StarkTokens.microDuration,
+                child: Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  size: 15,
+                  color: p.primary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DriverTableRow extends StatefulWidget {
+  const _DriverTableRow({
+    required this.driver,
+    required this.showBottomDivider,
+    required this.onView,
+    required this.onEdit,
+    required this.onDelete,
+    this.onOpenVehicle,
+  });
+
+  final Driver driver;
+  final bool showBottomDivider;
+  final VoidCallback onView;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final ValueChanged<String>? onOpenVehicle;
+
+  @override
+  State<_DriverTableRow> createState() => _DriverTableRowState();
+}
+
+class _DriverTableRowState extends State<_DriverTableRow> {
+  final ValueNotifier<bool> _hovered = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _hovered.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.stark;
+    final driver = widget.driver;
+    final assigned = driver.assignedVehicle;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _hovered.value = true,
+      onExit: (_) => _hovered.value = false,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _hovered,
+        builder: (context, hovered, _) {
+          return Material(
+            color: hovered ? p.hoverSurface : Colors.transparent,
+            child: InkWell(
+              onTap: widget.onView,
+              hoverColor: Colors.transparent,
+              child: Container(
+                height: 58,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(
+                  border: widget.showBottomDivider
+                      ? Border(bottom: BorderSide(color: p.borderSubtle))
+                      : null,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 20,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Text(
+                          driver.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 20,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              driver.licenseNumber,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: StarkTokens.monoStyle(
+                                color: p.ink,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                            if (driver.licenseExpiryDate != null)
+                              Text(
+                                'Exp: ${Formatters.displayDate(driver.licenseExpiryDate)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: p.mutedInk,
+                                  fontSize: 11,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 16,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Text(
+                          driver.phone,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: p.mutedInk,
+                            fontSize: 13,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 22,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: assigned != null
+                              ? CodePillBadge(
+                                  label:
+                                      '${assigned.vehicleNumber} • ${assigned.brand}',
+                                  onTap: widget.onOpenVehicle != null
+                                      ? () => widget.onOpenVehicle!(assigned.id)
+                                      : null,
+                                  fontSize: 11.5,
+                                )
+                              : Text(
+                                  'Unassigned',
+                                  style: TextStyle(
+                                    color: p.subtleInk,
+                                    fontSize: 12,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 12,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: DriverStatusBadge(status: driver.status),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 14,
+                      child: AnimatedOpacity(
+                        opacity: hovered ? 1.0 : 0.78,
+                        duration: StarkTokens.microDuration,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'View driver',
+                              icon: Icon(
+                                Icons.visibility_outlined,
+                                size: 17,
+                                color: p.ink,
+                              ),
+                              onPressed: widget.onView,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            IconButton(
+                              tooltip: 'Edit driver',
+                              icon: Icon(
+                                Icons.edit_outlined,
+                                size: 17,
+                                color: p.primary,
+                              ),
+                              onPressed: widget.onEdit,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            IconButton(
+                              tooltip: 'Delete driver',
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 17,
+                                color: p.danger,
+                              ),
+                              onPressed: widget.onDelete,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -594,14 +956,17 @@ class _DriverMobileCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Column(
       children: drivers.map((driver) {
         final assigned = driver.assignedVehicle;
         return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: InteractiveHoverCard(
-            padding: const EdgeInsets.all(14),
-            borderRadius: 12,
+          padding: const EdgeInsets.only(bottom: 12),
+          child: InteractiveSurface(
+            padding: const EdgeInsets.all(16),
+            borderRadius: StarkTokens.radiusNested,
+            backgroundColor: p.surfaceNested,
+            elevated: false,
             onTap: () => onView(driver),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,8 +976,8 @@ class _DriverMobileCards extends StatelessWidget {
                     Expanded(
                       child: Text(
                         driver.fullName,
-                        style: AppTheme.displayStyle(
-                          color: AppTheme.starkBlue,
+                        style: StarkTokens.displayStyle(
+                          color: p.primary,
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
                         ),
@@ -624,13 +989,13 @@ class _DriverMobileCards extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   '${driver.licenseNumber} • ${driver.phone}',
-                  style: AppTheme.monoStyle(
-                    color: AppTheme.ink,
+                  style: StarkTokens.monoStyle(
+                    color: p.ink,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 if (assigned != null)
                   CodePillBadge(
                     label:
@@ -641,17 +1006,17 @@ class _DriverMobileCards extends StatelessWidget {
                     fontSize: 11.5,
                   )
                 else
-                  const Text(
+                  Text(
                     'Unassigned',
                     style: TextStyle(
-                      color: AppTheme.subtleInk,
+                      color: p.subtleInk,
                       fontSize: 12,
                       fontStyle: FontStyle.italic,
                     ),
                   ),
                 const SizedBox(height: 10),
-                const Divider(),
-                const SizedBox(height: 4),
+                Divider(color: p.borderSubtle, height: 1),
+                const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(
@@ -661,26 +1026,35 @@ class _DriverMobileCards extends StatelessWidget {
                     children: [
                       TextButton.icon(
                         onPressed: () => onView(driver),
-                        icon: const Icon(Icons.visibility_outlined, size: 16),
-                        label: const Text('Details'),
+                        icon: Icon(
+                          Icons.visibility_outlined,
+                          size: 16,
+                          color: p.ink,
+                        ),
+                        label: Text('Details', style: TextStyle(color: p.ink)),
                       ),
                       TextButton.icon(
                         onPressed: () => onEdit(driver),
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Edit'),
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          size: 16,
+                          color: p.primary,
+                        ),
+                        label: Text(
+                          'Edit',
+                          style: TextStyle(color: p.primary),
+                        ),
                       ),
                       TextButton.icon(
                         onPressed: () => onDelete(driver),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.delete_outline_rounded,
                           size: 16,
-                          color: AppTheme.statusDisconnectedText,
+                          color: p.danger,
                         ),
-                        label: const Text(
+                        label: Text(
                           'Delete',
-                          style: TextStyle(
-                            color: AppTheme.statusDisconnectedText,
-                          ),
+                          style: TextStyle(color: p.danger),
                         ),
                       ),
                     ],
@@ -702,42 +1076,40 @@ class _EmptyDriversView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 52, horizontal: 20),
       child: Column(
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 60,
+            height: 60,
             decoration: BoxDecoration(
-              color: AppTheme.starkBlueSoft,
+              color: p.primarySoft,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.starkBlueLight),
+              border: Border.all(color: p.primaryBorder),
             ),
-            child: const Icon(
-              Icons.badge_outlined,
-              size: 28,
-              color: AppTheme.starkBlue,
-            ),
+            child: Icon(Icons.badge_outlined, size: 28, color: p.primary),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text(
             'No drivers registered',
-            style: AppTheme.displayStyle(
-              fontSize: 16,
+            style: StarkTokens.displayStyle(
+              fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: AppTheme.ink,
+              color: p.ink,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Add a driver to start assigning vehicles.',
-            style: TextStyle(color: AppTheme.mutedInk, fontSize: 13),
+          Text(
+            'Add a licensed driver to start assigning vehicles across your fleet.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.mutedInk, fontSize: 13),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: onCreate,
-            icon: const Icon(Icons.add, size: 16),
+            icon: const Icon(Icons.add_rounded, size: 17),
             label: const Text('New Driver'),
           ),
         ],
@@ -753,40 +1125,42 @@ class _NoDriverMatchesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 52, horizontal: 20),
       child: Column(
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
-              color: AppTheme.surfaceAlt,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.border),
+              color: p.surfaceNested,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: p.border),
             ),
-            child: const Icon(
-              Icons.search_off_rounded,
-              size: 26,
-              color: AppTheme.subtleInk,
-            ),
+            child: Icon(Icons.search_off_rounded, size: 26, color: p.subtleInk),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
-            'No drivers found',
-            style: AppTheme.displayStyle(
-              fontSize: 15,
+            'No matching drivers found',
+            style: StarkTokens.displayStyle(
+              fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppTheme.ink,
+              color: p.ink,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Try adjusting your search or filter criteria.',
-            style: TextStyle(color: AppTheme.mutedInk, fontSize: 12.5),
+          Text(
+            'Try clearing active filters or searching a different name or license.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.mutedInk, fontSize: 13),
           ),
-          const SizedBox(height: 14),
-          OutlinedButton(onPressed: onReset, child: const Text('Reset filters')),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: onReset,
+            icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+            label: const Text('Reset filters'),
+          ),
         ],
       ),
     );

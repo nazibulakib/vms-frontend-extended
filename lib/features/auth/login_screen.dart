@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:vms_frontend/app/app_shell.dart';
 import 'package:vms_frontend/core/theme/app_theme.dart';
+import 'package:vms_frontend/core/theme/theme_controller.dart';
 import 'package:vms_frontend/features/auth/data/auth_api_exception.dart';
 import 'package:vms_frontend/features/auth/data/auth_service.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
 import 'package:vms_frontend/shared/widgets/server_request_progress.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -21,11 +24,7 @@ class _LoginScreenState extends State<LoginScreen>
   final _passwordController = TextEditingController();
   final _authService = AuthService.instance;
 
-  late final AnimationController _animController;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<Offset> _slideAnimation;
-  late final Animation<double> _logoScaleAnimation;
-
+  AnimationController? _driftController;
   bool _obscurePassword = true;
   bool _isSubmitting = false;
   bool _isRestoring = true;
@@ -35,33 +34,24 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _animController,
-      curve: const Interval(0.0, 0.85, curve: Curves.easeOut),
-    );
-
-    _slideAnimation =
-        Tween<Offset>(begin: const Offset(0.0, 0.08), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _animController,
-            curve: const Interval(0.1, 1.0, curve: Curves.easeOutCubic),
-          ),
-        );
-
-    _logoScaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.0, 0.7, curve: Curves.easeOutBack),
-      ),
-    );
-
-    _animController.forward();
     unawaited(_restoreSession());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shouldDrift =
+        MotionConfig.shouldAnimateContinuously &&
+        !MotionConfig.animationsDisabled(context);
+    if (shouldDrift && _driftController == null) {
+      _driftController = AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 16),
+      )..repeat();
+    } else if (!shouldDrift && _driftController != null) {
+      _driftController!.dispose();
+      _driftController = null;
+    }
   }
 
   Future<void> _restoreSession() async {
@@ -87,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   void dispose() {
-    _animController.dispose();
+    _driftController?.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -119,7 +109,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   void _openWorkspace() {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
+      SmoothRouteTransition<void>(
         builder: (_) => AppShell(authService: _authService),
       ),
     );
@@ -127,454 +117,426 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
+    final p = context.stark;
+    final themeController = ThemeScope.maybeOf(context);
+    final isDark = context.isDarkMode;
+    final cardSurface = isDark ? const Color(0xEE0C1424) : Colors.white;
+    final cardBorder = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.white.withValues(alpha: 0.92);
+
     return Scaffold(
-      backgroundColor: AppTheme.starkNavyDark,
+      backgroundColor: const Color(0xFF040A17),
       body: Stack(
         children: [
-          // Dynamic Atmospheric Fleet Background
-          Positioned.fill(
-            child: CustomPaint(painter: _FleetTechBackgroundPainter()),
-          ),
-
-          // Ambient Radial Light Cones
-          Positioned(
-            top: -100,
-            right: -100,
-            child: Container(
-              width: 500,
-              height: 500,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppTheme.starkBlue.withValues(alpha: 0.18),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -120,
-            left: -120,
-            child: Container(
-              width: 550,
-              height: 550,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppTheme.starkNavy.withValues(alpha: 0.35),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
+          // Static telemetry grid + ambient luminance layer inside RepaintBoundary
+          const Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(painter: _FleetTechBackgroundPainter()),
             ),
           ),
 
-          // Main Centered Content with Smooth Staggered Animation
+          // Ambient radial luminance cones with ultra-slow drift
+          if (_driftController != null)
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _driftController!,
+                  builder: (context, _) {
+                    final angle = _driftController!.value * math.pi * 2;
+                    final dx = math.cos(angle) * 28;
+                    final dy = math.sin(angle) * 18;
+                    return _AmbientGlowLayer(offset: Offset(dx, dy));
+                  },
+                ),
+              ),
+            )
+          else
+            const Positioned.fill(
+              child: RepaintBoundary(
+                child: _AmbientGlowLayer(offset: Offset.zero),
+              ),
+            ),
+
+          // Subtle top-right Light/Dark switcher so operators can toggle theme
+          if (themeController != null)
+            Positioned(
+              top: 20,
+              right: 20,
+              child: SafeArea(
+                child: IconButton(
+                  tooltip: isDark
+                      ? 'Switch to Light Mode'
+                      : 'Switch to Dark Mode',
+                  onPressed: themeController.toggle,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                    fixedSize: const Size(38, 38),
+                  ),
+                  icon: Icon(
+                    isDark
+                        ? Icons.light_mode_rounded
+                        : Icons.dark_mode_outlined,
+                    size: 18,
+                    color: isDark ? p.warning : Colors.white,
+                  ),
+                ),
+              ),
+            ),
+
+          // Main centered auth card with choreographed reveal
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
+                  horizontal: 20,
                   vertical: 32,
                 ),
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: SlideTransition(
-                    position: _slideAnimation,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Header Logo Lockup
-                          ScaleTransition(
-                            scale: _logoScaleAnimation,
-                            child: const _StarkBrandHeader(),
-                          ),
-                          const SizedBox(height: 24),
-
-                          // Main Login Card
-                          Container(
-                            padding: const EdgeInsets.fromLTRB(32, 30, 32, 28),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.9),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 432),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const StaggeredEntrance(
+                        delayMs: 0,
+                        yOffset: 10,
+                        child: _StarkBrandHeader(),
+                      ),
+                      const SizedBox(height: 28),
+                      StaggeredEntrance(
+                        delayMs: 80,
+                        yOffset: 16,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: cardSurface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: cardBorder),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x55020612),
+                                blurRadius: 48,
+                                offset: Offset(0, 22),
                               ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x38001F3F),
-                                  blurRadius: 40,
-                                  offset: Offset(0, 18),
+                              BoxShadow(
+                                color: Color(0x282563EB),
+                                blurRadius: 20,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Subtle luminous top highlight edge
+                              Container(
+                                height: 2,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      p.primaryHover.withValues(alpha: 0.85),
+                                      Colors.transparent,
+                                    ],
+                                  ),
                                 ),
-                                BoxShadow(
-                                  color: Color(0x180052CC),
-                                  blurRadius: 16,
-                                  offset: Offset(0, 4),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  36,
+                                  32,
+                                  36,
+                                  32,
                                 ),
-                              ],
-                            ),
-                            child: Form(
-                              key: _formKey,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  // Form Title
-                                  Text(
-                                    'Login',
-                                    style: AppTheme.displayStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppTheme.ink,
-                                      letterSpacing: -0.3,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  const Text(
-                                    'Sign in to access your fleet operations.',
-                                    style: TextStyle(
-                                      color: AppTheme.mutedInk,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 24),
-
-                                  // Username Field
-                                  const _FieldLabel('Username'),
-                                  Semantics(
-                                    container: true,
-                                    label: 'Work email',
-                                    textField: true,
-                                    child: TextFormField(
-                                      controller: _emailController,
-                                      keyboardType: TextInputType.emailAddress,
-                                      autofillHints: const [
-                                        AutofillHints.username,
-                                      ],
-                                      textInputAction: TextInputAction.next,
-                                      decoration: InputDecoration(
-                                        hintText: 'e.g. admin@stark.com',
-                                        prefixIcon: const Icon(
-                                          Icons.person_outline_rounded,
-                                          size: 19,
-                                          color: AppTheme.mutedInk,
-                                        ),
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 14,
-                                              vertical: 13,
-                                            ),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: const BorderSide(
-                                            color: AppTheme.border,
-                                          ),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: const BorderSide(
-                                            color: AppTheme.border,
-                                          ),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: const BorderSide(
-                                            color: AppTheme.starkBlue,
-                                            width: 1.8,
-                                          ),
-                                        ),
-                                      ),
-                                      validator: (value) {
-                                        final email = value?.trim() ?? '';
-                                        if (email.isEmpty) {
-                                          return 'Enter your work email.';
-                                        }
-                                        if (!RegExp(r'^.+@.+\..+$')
-                                            .hasMatch(email)) {
-                                          return 'Enter a valid email address.';
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                  ),
-                                  const SizedBox(height: 18),
-
-                                  // Password Field
-                                  const _FieldLabel('Password'),
-                                  Semantics(
-                                    container: true,
-                                    label: 'Password',
-                                    textField: true,
-                                    child: TextFormField(
-                                      controller: _passwordController,
-                                      obscureText: _obscurePassword,
-                                      autofillHints: const [
-                                        AutofillHints.password,
-                                      ],
-                                      onFieldSubmitted:
-                                          _isSubmitting || _isRestoring
-                                          ? null
-                                          : (_) => _signIn(),
-                                      decoration: InputDecoration(
-                                        hintText: '••••••••',
-                                        prefixIcon: const Icon(
-                                          Icons.lock_outline_rounded,
-                                          size: 19,
-                                          color: AppTheme.mutedInk,
-                                        ),
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 14,
-                                              vertical: 13,
-                                            ),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: const BorderSide(
-                                            color: AppTheme.border,
-                                          ),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: const BorderSide(
-                                            color: AppTheme.border,
-                                          ),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: const BorderSide(
-                                            color: AppTheme.starkBlue,
-                                            width: 1.8,
-                                          ),
-                                        ),
-                                        suffixIcon: IconButton(
-                                          tooltip: _obscurePassword
-                                              ? 'Show password'
-                                              : 'Hide password',
-                                          onPressed: () => setState(
-                                            () => _obscurePassword =
-                                                !_obscurePassword,
-                                          ),
-                                          icon: Icon(
-                                            _obscurePassword
-                                                ? Icons.visibility_outlined
-                                                : Icons.visibility_off_outlined,
-                                            size: 19,
-                                            color: AppTheme.mutedInk,
-                                          ),
-                                        ),
-                                      ),
-                                      validator: (value) =>
-                                          (value?.isEmpty ?? true)
-                                          ? 'Enter a password to continue.'
-                                          : null,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 22),
-
-                                  // Error message if present
-                                  if (_authError != null) ...[
-                                    Semantics(
-                                      liveRegion: true,
-                                      child: Container(
-                                        margin: const EdgeInsets.only(
-                                          bottom: 16,
-                                        ),
-                                        padding: const EdgeInsets.all(12),
-                                        decoration: BoxDecoration(
-                                          color: AppTheme.statusDisconnectedBg,
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          border: Border.all(
-                                            color: AppTheme
-                                                .statusDisconnectedBorder,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Icon(
-                                              Icons.error_outline_rounded,
-                                              color: AppTheme
-                                                  .statusDisconnectedText,
-                                              size: 17,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                _authError!,
-                                                style: const TextStyle(
-                                                  color: AppTheme
-                                                      .statusDisconnectedText,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  if (_restoreError != null) ...[
-                                    Semantics(
-                                      liveRegion: true,
-                                      child: Container(
-                                        margin: const EdgeInsets.only(
-                                          bottom: 16,
-                                        ),
-                                        padding: const EdgeInsets.all(12),
-                                        decoration: BoxDecoration(
-                                          color: AppTheme.statusDisconnectedBg,
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          border: Border.all(
-                                            color: AppTheme
-                                                .statusDisconnectedBorder,
-                                          ),
-                                        ),
+                                child: Form(
+                                  key: _formKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      StaggeredEntrance(
+                                        delayMs: 130,
+                                        yOffset: 8,
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              _restoreError!,
-                                              style: const TextStyle(
-                                                color: AppTheme
-                                                    .statusDisconnectedText,
-                                                fontSize: 12,
+                                              'Welcome back',
+                                              style: StarkTokens.displayStyle(
+                                                color: p.ink,
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.w700,
                                               ),
                                             ),
-                                            const SizedBox(height: 6),
-                                            TextButton.icon(
-                                              onPressed: _isRestoring
-                                                  ? null
-                                                  : _restoreSession,
-                                              icon: const Icon(
-                                                Icons.refresh_rounded,
-                                                size: 15,
-                                              ),
-                                              label: const Text(
-                                                'Retry session restore',
-                                                style: TextStyle(fontSize: 12),
-                                              ),
-                                              style: TextButton.styleFrom(
-                                                padding: EdgeInsets.zero,
-                                                visualDensity:
-                                                    VisualDensity.compact,
+                                            const SizedBox(height: 5),
+                                            Text(
+                                              'Sign in to manage vehicles, drivers, and compliance.',
+                                              style: TextStyle(
+                                                color: p.mutedInk,
+                                                fontSize: 13,
+                                                height: 1.4,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 26),
 
-                                  // Cold-start progress bar if active
-                                  if (_isRestoring || _isSubmitting) ...[
-                                    const ServerRequestProgress(),
-                                    const SizedBox(height: 16),
-                                  ],
+                                      // Email field
+                                      StaggeredEntrance(
+                                        delayMs: 180,
+                                        yOffset: 8,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'WORK EMAIL',
+                                              style: StarkTokens
+                                                  .sectionEyebrowStyle(
+                                                    p.mutedInk,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 7),
+                                            Semantics(
+                                              container: true,
+                                              label: 'Work email',
+                                              textField: true,
+                                              child: TextFormField(
+                                                controller: _emailController,
+                                                keyboardType:
+                                                    TextInputType.emailAddress,
+                                                autofillHints: const [
+                                                  AutofillHints.username,
+                                                ],
+                                                textInputAction:
+                                                    TextInputAction.next,
+                                                decoration: InputDecoration(
+                                                  hintText:
+                                                      'e.g. admin@stark.com',
+                                                  prefixIcon: Icon(
+                                                    Icons.alternate_email_rounded,
+                                                    size: 18,
+                                                    color: p.subtleInk,
+                                                  ),
+                                                ),
+                                                validator: (value) {
+                                                  final email =
+                                                      value?.trim() ?? '';
+                                                  if (email.isEmpty) {
+                                                    return 'Enter your work email.';
+                                                  }
+                                                  if (!RegExp(r'^.+@.+\..+$')
+                                                      .hasMatch(email)) {
+                                                    return 'Enter a valid email address.';
+                                                  }
+                                                  return null;
+                                                },
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 18),
 
-                                  // Primary Login Action Button
-                                  SizedBox(
-                                    height: 46,
-                                    child: FilledButton(
-                                      onPressed: _isSubmitting || _isRestoring
-                                          ? null
-                                          : _signIn,
-                                      style: FilledButton.styleFrom(
-                                        backgroundColor: AppTheme.starkBlue,
-                                        foregroundColor: Colors.white,
-                                        elevation: 2,
-                                        shadowColor: const Color(0x330052CC),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
+                                      // Password field
+                                      StaggeredEntrance(
+                                        delayMs: 220,
+                                        yOffset: 8,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'PASSWORD',
+                                              style: StarkTokens
+                                                  .sectionEyebrowStyle(
+                                                    p.mutedInk,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 7),
+                                            Semantics(
+                                              container: true,
+                                              label: 'Password',
+                                              textField: true,
+                                              child: TextFormField(
+                                                controller: _passwordController,
+                                                obscureText: _obscurePassword,
+                                                autofillHints: const [
+                                                  AutofillHints.password,
+                                                ],
+                                                onFieldSubmitted:
+                                                    _isSubmitting ||
+                                                        _isRestoring
+                                                    ? null
+                                                    : (_) => _signIn(),
+                                                decoration: InputDecoration(
+                                                  hintText: '••••••••',
+                                                  prefixIcon: Icon(
+                                                    Icons.lock_outline_rounded,
+                                                    size: 18,
+                                                    color: p.subtleInk,
+                                                  ),
+                                                  suffixIcon: IconButton(
+                                                    tooltip: _obscurePassword
+                                                        ? 'Show password'
+                                                        : 'Hide password',
+                                                    onPressed: () => setState(
+                                                      () => _obscurePassword =
+                                                          !_obscurePassword,
+                                                    ),
+                                                    icon: AnimatedSwitcher(
+                                                      duration: StarkTokens
+                                                          .microDuration,
+                                                      child: Icon(
+                                                        _obscurePassword
+                                                            ? Icons
+                                                                  .visibility_outlined
+                                                            : Icons
+                                                                  .visibility_off_outlined,
+                                                        key: ValueKey(
+                                                          _obscurePassword,
+                                                        ),
+                                                        size: 18,
+                                                        color: p.subtleInk,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                validator: (value) =>
+                                                    (value?.isEmpty ?? true)
+                                                    ? 'Enter a password to continue.'
+                                                    : null,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+
+                                      // Animated inline error + cold-start banner
+                                      AnimatedSize(
+                                        duration: StarkTokens.standardDuration,
+                                        curve: StarkTokens.easeOut,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            if (_authError != null) ...[
+                                              const SizedBox(height: 18),
+                                              _LoginAlertBanner(
+                                                message: _authError!,
+                                              ),
+                                            ],
+                                            if (_restoreError != null) ...[
+                                              const SizedBox(height: 18),
+                                              _LoginAlertBanner(
+                                                message: _restoreError!,
+                                                retryAction: _isRestoring
+                                                    ? null
+                                                    : _restoreSession,
+                                              ),
+                                            ],
+                                            if (_isRestoring ||
+                                                _isSubmitting) ...[
+                                              const SizedBox(height: 18),
+                                              const ServerRequestProgress(),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+
+                                      const SizedBox(height: 24),
+
+                                      // Width-locked Primary Action CTA
+                                      StaggeredEntrance(
+                                        delayMs: 260,
+                                        yOffset: 8,
+                                        child: SizedBox(
+                                          width: double.infinity,
+                                          height: 48,
+                                          child: FilledButton(
+                                            onPressed:
+                                                _isSubmitting || _isRestoring
+                                                ? null
+                                                : _signIn,
+                                            child: AnimatedSwitcher(
+                                              duration:
+                                                  StarkTokens.microDuration,
+                                              child:
+                                                  _isSubmitting || _isRestoring
+                                                  ? Row(
+                                                      key: const ValueKey(
+                                                        'busy',
+                                                      ),
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        const SizedBox(
+                                                          width: 17,
+                                                          height: 17,
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                                strokeWidth: 2,
+                                                                color: Colors
+                                                                    .white,
+                                                              ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 10,
+                                                        ),
+                                                        Text(
+                                                          _isRestoring
+                                                              ? 'Checking session…'
+                                                              : 'Signing in…',
+                                                        ),
+                                                      ],
+                                                    )
+                                                  : const Text(
+                                                      'Login',
+                                                      key: ValueKey('idle'),
+                                                    ),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                      child: _isSubmitting || _isRestoring
-                                          ? Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const SizedBox(
-                                                  width: 18,
-                                                  height: 18,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                        color: Colors.white,
-                                                      ),
-                                                ),
-                                                const SizedBox(width: 10),
-                                                Text(
-                                                  _isRestoring
-                                                      ? 'Checking session…'
-                                                      : 'Signing in…',
-                                                  style: const TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ],
-                                            )
-                                          : const Text(
-                                              'Login',
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                letterSpacing: 0.2,
-                                              ),
-                                            ),
-                                    ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-
-                          // Footnote Security Tag
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.shield_outlined,
-                                size: 13,
-                                color: Colors.white.withValues(alpha: 0.6),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Secure Enterprise Portal',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 20),
+                      StaggeredEntrance(
+                        delayMs: 300,
+                        yOffset: 6,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.verified_user_outlined,
+                              size: 13.5,
+                              color: Colors.white.withValues(alpha: 0.56),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Secure Enterprise Fleet Portal',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.56),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -582,6 +544,109 @@ class _LoginScreenState extends State<LoginScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LoginAlertBanner extends StatelessWidget {
+  const _LoginAlertBanner({required this.message, this.retryAction});
+
+  final String message;
+  final VoidCallback? retryAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.stark;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: p.dangerBg,
+          borderRadius: BorderRadius.circular(StarkTokens.radiusControl),
+          border: Border.all(color: p.dangerBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline_rounded, color: p.danger, size: 17),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: p.danger,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (retryAction != null) ...[
+              const SizedBox(height: 6),
+              TextButton.icon(
+                onPressed: retryAction,
+                icon: const Icon(Icons.refresh_rounded, size: 15),
+                label: const Text(
+                  'Retry session restore',
+                  style: TextStyle(fontSize: 12),
+                ),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AmbientGlowLayer extends StatelessWidget {
+  const _AmbientGlowLayer({required this.offset});
+
+  final Offset offset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          top: -120 + offset.dy,
+          right: -120 + offset.dx,
+          child: Container(
+            width: 560,
+            height: 560,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [Color(0x362563EB), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -140 - offset.dy,
+          left: -130 - offset.dx,
+          child: Container(
+            width: 600,
+            height: 600,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [Color(0x520F274D), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -593,70 +658,58 @@ class _StarkBrandHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Official Stark Automotive Fleet Logo
         Container(
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: AppTheme.starkNavy,
+            color: const Color(0xFF0A1B3B),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: AppTheme.starkBlueLight.withValues(alpha: 0.35),
+              color: const Color(0xFF3B82F6).withValues(alpha: 0.45),
               width: 1.5,
             ),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x660052CC),
-                blurRadius: 24,
-                offset: Offset(0, 8),
-              ),
-              BoxShadow(
-                color: Color(0x330052CC),
-                blurRadius: 12,
-                offset: Offset(0, 2),
+                color: Color(0x662563EB),
+                blurRadius: 28,
+                offset: Offset(0, 10),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.asset(
-              'assets/images/stark_logo.jpg',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return const Center(
-                  child: Icon(
-                    Icons.directions_car_filled_rounded,
-                    color: Colors.white,
-                    size: 36,
-                  ),
-                );
-              },
-            ),
+          clipBehavior: Clip.antiAlias,
+          child: Image.asset(
+            'assets/images/stark_logo.jpg',
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) {
+              return const Center(
+                child: Icon(
+                  Icons.directions_car_filled_rounded,
+                  color: Colors.white,
+                  size: 34,
+                ),
+              );
+            },
           ),
         ),
-        const SizedBox(height: 14),
-
-        // Brand Name: STARK
+        const SizedBox(height: 16),
         Text(
           'STARK',
-          style: AppTheme.displayStyle(
+          style: StarkTokens.displayStyle(
             color: Colors.white,
-            fontSize: 25,
+            fontSize: 26,
             fontWeight: FontWeight.w800,
-            letterSpacing: 3.5,
+            letterSpacing: 4.0,
             height: 1.1,
           ),
         ),
-        const SizedBox(height: 3),
-
-        // Text: Vehicle Management System
+        const SizedBox(height: 4),
         Text(
           'Vehicle Management System',
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.85),
-            fontSize: 13,
+            color: Colors.white.withValues(alpha: 0.78),
+            fontSize: 13.5,
             fontWeight: FontWeight.w500,
-            letterSpacing: 0.6,
+            letterSpacing: 0.5,
           ),
         ),
       ],
@@ -665,28 +718,24 @@ class _StarkBrandHeader extends StatelessWidget {
 }
 
 class _FleetTechBackgroundPainter extends CustomPainter {
+  const _FleetTechBackgroundPainter();
+
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Base Gradient Canvas matching logo navy tones
     final rect = Offset.zero & size;
     final bgPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          AppTheme.starkNavyDark,
-          AppTheme.starkNavy,
-          AppTheme.starkNavyDark,
-        ],
+        colors: [Color(0xFF040814), Color(0xFF06152E), Color(0xFF050A18)],
       ).createShader(rect);
     canvas.drawRect(rect, bgPaint);
 
-    // 2. Telemetry Tech Grid Lines
     final gridPaint = Paint()
-      ..color = AppTheme.starkBlueLight.withValues(alpha: 0.06)
+      ..color = const Color(0xFF3B82F6).withValues(alpha: 0.055)
       ..strokeWidth = 1.0;
 
-    const gridSize = 40.0;
+    const gridSize = 44.0;
     for (double x = 0; x < size.width; x += gridSize) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
     }
@@ -694,20 +743,18 @@ class _FleetTechBackgroundPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
 
-    // 3. Grid Intersection Nodes
     final nodePaint = Paint()
-      ..color = AppTheme.starkBlueLight.withValues(alpha: 0.16)
+      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.16)
       ..style = PaintingStyle.fill;
 
     for (double x = gridSize; x < size.width; x += gridSize * 3) {
       for (double y = gridSize; y < size.height; y += gridSize * 3) {
-        canvas.drawCircle(Offset(x, y), 1.5, nodePaint);
+        canvas.drawCircle(Offset(x, y), 1.4, nodePaint);
       }
     }
 
-    // 4. Subtle Ambient Highway / Route Vector Curves
     final routePaint = Paint()
-      ..color = AppTheme.starkBlueLight.withValues(alpha: 0.08)
+      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.09)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
 
@@ -724,37 +771,18 @@ class _FleetTechBackgroundPainter extends CustomPainter {
     canvas.drawPath(route1, routePaint);
 
     final route2 = Path()
-      ..moveTo(0, size.height * 0.3)
+      ..moveTo(0, size.height * 0.28)
       ..cubicTo(
         size.width * 0.4,
-        size.height * 0.2,
+        size.height * 0.18,
         size.width * 0.7,
-        size.height * 0.45,
+        size.height * 0.44,
         size.width,
-        size.height * 0.35,
+        size.height * 0.34,
       );
     canvas.drawPath(route2, routePaint);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Text(
-      label,
-      style: const TextStyle(
-        color: AppTheme.ink,
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
 }

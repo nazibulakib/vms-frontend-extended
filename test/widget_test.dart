@@ -14,10 +14,62 @@ import 'package:vms_frontend/features/vehicles/vehicle_form_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_list_screen.dart';
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section.dart';
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_section.dart';
-import 'package:vms_frontend/shared/widgets/modern_motion.dart';
+import 'package:vms_frontend/shared/widgets/motion_kit.dart';
+import 'package:vms_frontend/shared/widgets/stark_shell_scaffold.dart';
+
+DashboardSummary _sampleSummary() => DashboardSummary(
+  totalVehicles: 5,
+  activeVehicles: 3,
+  maintenanceVehicles: 1,
+  inactiveVehicles: 1,
+  assignedVehicles: 2,
+  unassignedVehicles: 3,
+  totalDrivers: 4,
+  activeDrivers: 3,
+  assignedDrivers: 2,
+  expiringSoonDays: 30,
+  expiredDocumentsCount: 1,
+  expiringSoonDocumentsCount: 2,
+  vehiclesWithExpiredDocsCount: 1,
+  vehiclesWithExpiringSoonDocsCount: 1,
+  totalMaintenanceRecords: 4,
+  totalMaintenanceCost: 48500.0,
+  maintenanceCountLast30Days: 2,
+  maintenanceCostLast30Days: 14500.0,
+  vehiclesByType: const [
+    BreakdownItem(label: 'Truck', count: 3),
+    BreakdownItem(label: 'Van', count: 2),
+  ],
+  vehiclesByCompany: const [
+    BreakdownItem(label: 'Stark Logistics', count: 5),
+  ],
+  attentionDocuments: [
+    AttentionDocumentItem(
+      documentId: '10',
+      vehicleId: '1',
+      vehicleNumber: 'DHAKA-101',
+      documentType: DocumentType.insurance,
+      originalFilename: 'insurance.pdf',
+      expiryDate: DateTime(2026, 11, 1),
+      expiryStatus: DocumentExpiryStatus.expired,
+      daysUntilExpiry: -26,
+    ),
+  ],
+  recentMaintenance: [
+    RecentMaintenanceItem(
+      id: '20',
+      vehicleId: '1',
+      vehicleNumber: 'DHAKA-101',
+      serviceDate: DateTime(2026, 11, 20),
+      maintenanceType: 'Brake Repair',
+      cost: 12500.0,
+      vendor: 'Stark Garage',
+    ),
+  ],
+);
 
 void main() {
-  testWidgets('Login validates required credentials before sending', (
+  testWidgets('Login validates required credentials and toggles theme cleanly', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const VmsApp());
@@ -28,6 +80,10 @@ void main() {
 
     expect(find.text('Enter your work email.'), findsOneWidget);
     expect(find.text('Enter a password to continue.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Switch to Dark Mode'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Switch to Light Mode'), findsOneWidget);
   });
 
   testWidgets('DashboardScreen renders summary metrics, alerts, and links', (
@@ -42,57 +98,7 @@ void main() {
 
     VehicleStatus? clickedStatus;
     VehicleExpiryStatus? clickedExpiry;
-
-    final summary = DashboardSummary(
-      totalVehicles: 5,
-      activeVehicles: 3,
-      maintenanceVehicles: 1,
-      inactiveVehicles: 1,
-      assignedVehicles: 2,
-      unassignedVehicles: 3,
-      totalDrivers: 4,
-      activeDrivers: 3,
-      assignedDrivers: 2,
-      expiringSoonDays: 30,
-      expiredDocumentsCount: 1,
-      expiringSoonDocumentsCount: 2,
-      vehiclesWithExpiredDocsCount: 1,
-      vehiclesWithExpiringSoonDocsCount: 1,
-      totalMaintenanceRecords: 4,
-      totalMaintenanceCost: 48500.0,
-      maintenanceCountLast30Days: 2,
-      maintenanceCostLast30Days: 14500.0,
-      vehiclesByType: const [
-        BreakdownItem(label: 'Truck', count: 3),
-        BreakdownItem(label: 'Van', count: 2),
-      ],
-      vehiclesByCompany: const [
-        BreakdownItem(label: 'Stark Logistics', count: 5),
-      ],
-      attentionDocuments: [
-        AttentionDocumentItem(
-          documentId: '10',
-          vehicleId: '1',
-          vehicleNumber: 'DHAKA-101',
-          documentType: DocumentType.insurance,
-          originalFilename: 'insurance.pdf',
-          expiryDate: DateTime(2026, 11, 1),
-          expiryStatus: DocumentExpiryStatus.expired,
-          daysUntilExpiry: -26,
-        ),
-      ],
-      recentMaintenance: [
-        RecentMaintenanceItem(
-          id: '20',
-          vehicleId: '1',
-          vehicleNumber: 'DHAKA-101',
-          serviceDate: DateTime(2026, 11, 20),
-          maintenanceType: 'Brake Repair',
-          cost: 12500.0,
-          vendor: 'Stark Garage',
-        ),
-      ],
-    );
+    final summary = _sampleSummary();
 
     await tester.pumpWidget(
       MaterialApp(
@@ -117,28 +123,39 @@ void main() {
 
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Total Fleet'), findsOneWidget);
+    expect(find.text('Active Fleet'), findsAtLeastNWidgets(1));
     expect(find.text('Expired Docs'), findsOneWidget);
     expect(find.text('Expiring ≤30d'), findsOneWidget);
     expect(find.text('Maintenance Spend'), findsOneWidget);
     expect(find.text('BDT 48,500.00'), findsOneWidget);
     expect(find.text('Document Expiry Watchlist (≤30d)'), findsOneWidget);
     expect(find.text('Recent Maintenance'), findsOneWidget);
+    expect(find.text('Quick Filter Shortcuts'), findsOneWidget);
 
+    // Ratio KPIs + Breakdown progress bars ONLY (absolute cards omit bars):
+    // Active Fleet (0.6), In Maintenance (0.2), Expired Docs (0.2),
+    // Expiring <=30d (0.2), 30d Service Cost share (~0.299),
+    // Truck (0.6), Van (0.4), Stark Logistics (1.0) => 8 total.
     final progressBars = tester
         .widgetList<AnimatedProgressFill>(find.byType(AnimatedProgressFill))
         .toList();
-    expect(progressBars.length, greaterThanOrEqualTo(8));
-    expect(progressBars[0].progress, closeTo(0.4, 0.001)); // 2/5 assigned
-    expect(progressBars[1].progress, closeTo(0.6, 0.001)); // 3/5 active
-    expect(progressBars[4].progress, closeTo(0.2, 0.001)); // 1/5 expired
-    expect(progressBars[5].progress, closeTo(0.2, 0.001)); // 1/5 expiring soon
-    expect(progressBars[7].progress, closeTo(14500.0 / 48500.0, 0.001)); // 30d share
+    expect(progressBars.length, equals(8));
+    expect(progressBars[0].progress, closeTo(0.6, 0.001)); // 3/5 active
+    expect(progressBars[1].progress, closeTo(0.2, 0.001)); // 1/5 maintenance
+    expect(progressBars[2].progress, closeTo(0.2, 0.001)); // 1/5 expired
+    expect(progressBars[3].progress, closeTo(0.2, 0.001)); // 1/5 expiring soon
+    expect(progressBars[4].progress, closeTo(14500.0 / 48500.0, 0.001));
 
     await tester.tap(find.text('Expired Docs'));
     await tester.pumpAndSettle();
     expect(clickedExpiry, VehicleExpiryStatus.expired);
 
-    await tester.tap(find.text('In Maintenance'));
+    await tester.tap(find.text('In Maintenance').first);
+    await tester.pumpAndSettle();
+    expect(clickedStatus, VehicleStatus.maintenance);
+
+    clickedStatus = null;
+    await tester.tap(find.text('In Maintenance').last);
     await tester.pumpAndSettle();
     expect(clickedStatus, VehicleStatus.maintenance);
   });
@@ -535,4 +552,98 @@ void main() {
     expect(find.text('Drivers'), findsOneWidget);
     expect(find.text('Kamal Hasan'), findsOneWidget);
   });
+
+  testWidgets(
+    'Shell, Dashboard, and Lists render zero overflow across viewports and themes',
+    (WidgetTester tester) async {
+      final viewports = <Size>[
+        const Size(1920, 1080),
+        const Size(1440, 900),
+        const Size(1024, 768),
+        const Size(390, 844),
+      ];
+      final summary = _sampleSummary();
+      const vehiclePage = PagedResult<Vehicle>(
+        items: [
+          Vehicle(
+            id: '1',
+            vehicleNumber: 'DHAKA-101',
+            company: 'Stark Logistics',
+            type: 'Truck',
+            brand: 'Volvo',
+            model: 'FH16',
+            status: 'ACTIVE',
+            expiryStatus: 'VALID',
+          ),
+        ],
+        page: 0,
+        size: 10,
+        totalElements: 1,
+        totalPages: 1,
+        hasNext: false,
+        hasPrevious: false,
+        sortBy: 'vehicleNumber',
+        sortDir: 'asc',
+      );
+
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        for (final size in viewports) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: StarkShellScaffold(
+                selectedTabIndex: 0,
+                headerTitle: 'Overview',
+                userEmail: 'admin@stark.com',
+                onSignOut: () {},
+                onRefresh: () async {},
+                onTabSelected: (_) {},
+                body: DashboardScreen(
+                  summary: summary,
+                  onNavigateToVehicles: ({status, expiryStatus}) {},
+                  onNavigateToDrivers: () {},
+                  onOpenVehicle: (_) {},
+                  onCreateVehicle: () {},
+                  onCreateDriver: () {},
+                  onRefresh: () async {},
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Dashboard'), findsOneWidget);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: StarkShellScaffold(
+                selectedTabIndex: 1,
+                headerTitle: 'Fleet Directory',
+                onTabSelected: (_) {},
+                body: VehicleListScreen(
+                  result: vehiclePage,
+                  query: const VehicleQuery(),
+                  isLoading: false,
+                  onQueryChanged: (_) {},
+                  onRefresh: () async {},
+                  onCreate: () {},
+                  onView: (_) {},
+                  onEdit: (_) {},
+                  onDelete: (_) {},
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('DHAKA-101'), findsOneWidget);
+        }
+      }
+
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+  );
 }
