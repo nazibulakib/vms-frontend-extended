@@ -12,6 +12,7 @@ import 'package:vms_frontend/features/vehicles/vehicle.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_document.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_form_screen.dart';
 import 'package:vms_frontend/features/vehicles/vehicle_list_screen.dart';
+import 'package:vms_frontend/features/auth/widgets/magnetic_telemetry_field.dart';
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_documents_section.dart';
 import 'package:vms_frontend/features/vehicles/widgets/vehicle_maintenance_section.dart';
 import 'package:vms_frontend/shared/widgets/motion_kit.dart';
@@ -644,6 +645,58 @@ void main() {
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+    },
+  );
+
+  testWidgets(
+    'Geist typography tokens and playable MagneticTelemetryField react to pointer/clicks',
+    (WidgetTester tester) async {
+      expect(StarkTokens.uiFontFamily, equals('Geist'));
+      expect(StarkTokens.displayFontFamily, equals('Geist'));
+      expect(StarkTokens.monoFontFamily, equals('Geist Mono'));
+
+      final controller = MagneticTelemetryController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerHover: (e) => controller.updatePointer(e.localPosition),
+              onPointerDown: (e) => controller.spawnRipple(e.localPosition),
+              child: MagneticTelemetryField(
+                controller: controller,
+                isAuthenticating: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.nodeCount, inInclusiveRange(55, 80));
+
+      // Background click spawns sonar shockwave ripple without calling setState
+      await tester.tapAt(const Offset(40, 40));
+      await tester.pump();
+      expect(controller.rippleCount, equals(1));
+      expect(controller.rippleOrigins.first, equals(const Offset(40, 40)));
+
+      // Auth wait state spawns expanding radar ripple from behind card
+      controller.setAuthenticating(true);
+      await tester.pump();
+      expect(controller.rippleCount, equals(2));
+
+      // Click outside login card on real LoginScreen does not break form input
+      await tester.pumpWidget(const VmsApp());
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(16, 16));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your work email.'), findsOneWidget);
     },
   );
 }

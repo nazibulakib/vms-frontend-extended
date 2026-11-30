@@ -365,12 +365,11 @@ class VehicleDocumentsCard extends StatelessWidget {
                               Text(
                                 'Uploaded ${Formatters.displayDateTime(doc.uploadedAt)}'
                                 '${doc.expiryDate != null ? ' • Expires ${Formatters.displayDate(doc.expiryDate)}' : ''}',
-                                style: TextStyle(
+                                style: StarkTokens.monoStyle(
                                   color: p.subtleInk,
                                   fontSize: 11.5,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: 0,
                                 ),
                               ),
                               if (doc.notes != null && doc.notes!.isNotEmpty)

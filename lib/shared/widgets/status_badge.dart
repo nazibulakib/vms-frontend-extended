@@ -17,6 +17,7 @@ class StatusPill extends StatelessWidget {
     this.icon,
     this.showDot = false,
     this.pulse = false,
+    this.monoLabel = false,
   });
 
   final String label;
@@ -26,6 +27,7 @@ class StatusPill extends StatelessWidget {
   final IconData? icon;
   final bool showDot;
   final bool pulse;
+  final bool monoLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -53,13 +55,20 @@ class StatusPill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.12,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+              style: monoLabel
+                  ? StarkTokens.monoStyle(
+                      color: textColor,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.1,
+                    )
+                  : TextStyle(
+                      color: textColor,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.1,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
             ),
           ),
         ],
@@ -161,6 +170,7 @@ class DocumentExpiryBadge extends StatelessWidget {
           borderColor: p.dangerBorder,
           showDot: true,
           pulse: true,
+          monoLabel: true,
         );
       case DocumentExpiryStatus.expiringSoon:
         final label = daysUntilExpiry != null
@@ -174,6 +184,7 @@ class DocumentExpiryBadge extends StatelessWidget {
           textColor: p.warning,
           borderColor: p.warningBorder,
           icon: Icons.schedule_rounded,
+          monoLabel: true,
         );
       case DocumentExpiryStatus.valid:
         return StatusPill(
@@ -219,6 +230,7 @@ class VehicleExpiryBadge extends StatelessWidget {
           borderColor: p.dangerBorder,
           showDot: true,
           pulse: true,
+          monoLabel: expiredCount > 0,
         );
       case VehicleExpiryStatus.expiringSoon:
         return StatusPill(
@@ -229,6 +241,7 @@ class VehicleExpiryBadge extends StatelessWidget {
           textColor: p.warning,
           borderColor: p.warningBorder,
           icon: Icons.schedule_rounded,
+          monoLabel: expiringSoonCount > 0,
         );
       case VehicleExpiryStatus.valid:
         return StatusPill(

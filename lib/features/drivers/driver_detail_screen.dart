@@ -550,17 +550,17 @@ class _DetailItem extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: monospace
+            style: monospace || tabular
                 ? StarkTokens.monoStyle(
                     color: p.ink,
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: monospace ? 0.2 : 0,
                   )
                 : StarkTokens.displayStyle(
                     color: p.ink,
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    tabularFigures: tabular,
+                    fontWeight: FontWeight.w600,
                   ),
           ),
         ],

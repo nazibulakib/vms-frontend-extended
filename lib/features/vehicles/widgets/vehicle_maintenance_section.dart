@@ -175,11 +175,11 @@ class VehicleMaintenanceCard extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Text(
                                     Formatters.currency(rec.cost),
-                                    style: StarkTokens.displayStyle(
+                                    style: StarkTokens.monoStyle(
                                       color: p.ink,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 13.5,
-                                      tabularFigures: true,
+                                      letterSpacing: 0,
                                     ),
                                   ),
                                 ],
@@ -266,11 +266,11 @@ class _MaintenanceStatTile extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             value,
-            style: StarkTokens.displayStyle(
+            style: StarkTokens.monoStyle(
               color: p.ink,
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              tabularFigures: true,
+              letterSpacing: -0.2,
             ),
           ),
         ],

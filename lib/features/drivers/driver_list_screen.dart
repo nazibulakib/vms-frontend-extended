@@ -824,12 +824,11 @@ class _DriverTableRowState extends State<_DriverTableRow> {
                                 'Exp: ${Formatters.displayDate(driver.licenseExpiryDate)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: StarkTokens.monoStyle(
                                   color: p.mutedInk,
                                   fontSize: 11,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: 0,
                                 ),
                               ),
                           ],
@@ -844,10 +843,11 @@ class _DriverTableRowState extends State<_DriverTableRow> {
                           driver.phone,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: StarkTokens.monoStyle(
                             color: p.mutedInk,
-                            fontSize: 13,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: 0,
                           ),
                         ),
                       ),

@@ -439,7 +439,7 @@ class _KpiBentoCardState extends State<_KpiBentoCard> {
               style: TextStyle(
                 color: p.mutedInk,
                 fontSize: 12.5,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 4),
@@ -452,11 +452,10 @@ class _KpiBentoCardState extends State<_KpiBentoCard> {
                   child: Text(
                     spec.formatter(animatedValue),
                     maxLines: 1,
-                    style: StarkTokens.displayStyle(
+                    style: StarkTokens.kpiNumericStyle(
                       color: p.ink,
                       fontSize: spec.isCompactCurrency ? 22 : 28,
                       fontWeight: FontWeight.w700,
-                      tabularFigures: true,
                     ),
                   ),
                 );
@@ -467,11 +466,11 @@ class _KpiBentoCardState extends State<_KpiBentoCard> {
               spec.subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: StarkTokens.monoStyle(
                 color: p.subtleInk,
                 fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                fontFeatures: const [FontFeature.tabularFigures()],
+                fontWeight: FontWeight.w400,
+                letterSpacing: 0,
               ),
             ),
             const SizedBox(height: 14),
@@ -497,11 +496,11 @@ class _KpiBentoCardState extends State<_KpiBentoCard> {
                   ),
                   child: Text(
                     spec.summaryPill!,
-                    style: TextStyle(
+                    style: StarkTokens.monoStyle(
                       color: p.mutedInk,
                       fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0,
                     ),
                   ),
                 ),
@@ -717,27 +716,26 @@ class _StatusDistributionCardState extends State<_StatusDistributionCard> {
                                                       ? '${hoveredSeg.count}'
                                                       : '$total',
                                                   style:
-                                                      StarkTokens.displayStyle(
+                                                      StarkTokens.kpiNumericStyle(
                                                         color:
                                                             hoveredSeg?.color ??
                                                             p.ink,
                                                         fontSize: 24,
                                                         fontWeight:
                                                             FontWeight.w700,
-                                                        tabularFigures: true,
                                                       ),
                                                 ),
                                                 Text(
                                                   hoveredSeg != null
                                                       ? '${hoveredSeg.shortLabel} • $pct%'
                                                       : 'VEHICLES',
-                                                  style: TextStyle(
+                                                  style: StarkTokens.monoStyle(
                                                     color:
                                                         hoveredSeg?.color ??
                                                         p.subtleInk,
                                                     fontSize: 9.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    letterSpacing: 0.7,
+                                                    fontWeight: FontWeight.w600,
+                                                    letterSpacing: 0.6,
                                                   ),
                                                 ),
                                               ],
@@ -1063,11 +1061,11 @@ class _VehicleTypeBreakdownCard extends StatelessWidget {
                         ),
                         Text(
                           '${entry.count} unit${entry.count == 1 ? '' : 's'} (${(pct * 100).toStringAsFixed(0)}%)',
-                          style: TextStyle(
+                          style: StarkTokens.monoStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: p.mutedInk,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                            letterSpacing: 0,
                           ),
                         ),
                       ],
@@ -1194,12 +1192,11 @@ class _AttentionDocumentsCard extends StatelessWidget {
                               '${doc.originalFilename} • Expires ${Formatters.displayDate(doc.expiryDate)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                              style: StarkTokens.monoStyle(
                                 color: p.mutedInk,
                                 fontSize: 11.5,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                                fontWeight: FontWeight.w400,
+                                letterSpacing: 0,
                               ),
                             ),
                           ],
@@ -1336,11 +1333,11 @@ class _RecentMaintenanceCard extends StatelessWidget {
                       const SizedBox(width: 10),
                       Text(
                         Formatters.currency(rec.cost),
-                        style: StarkTokens.displayStyle(
+                        style: StarkTokens.monoStyle(
                           color: p.ink,
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          tabularFigures: true,
+                          letterSpacing: 0,
                         ),
                       ),
                     ],
@@ -1439,11 +1436,11 @@ class _CompanyAllocationCard extends StatelessWidget {
                         ),
                         Text(
                           '${(pct * 100).toStringAsFixed(0)}%',
-                          style: StarkTokens.displayStyle(
+                          style: StarkTokens.monoStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: p.ink,
-                            tabularFigures: true,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ],
@@ -1642,10 +1639,11 @@ class _ShortcutTile extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: StarkTokens.monoStyle(
                     color: p.subtleInk,
                     fontSize: 11.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: 0,
                   ),
                 ),
               ],

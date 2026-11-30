@@ -52,9 +52,9 @@ abstract final class StarkTokens {
   // ---------------------------------------------------------------------------
   // Font Families
   // ---------------------------------------------------------------------------
-  static const String uiFontFamily = 'Plus Jakarta Sans';
-  static const String displayFontFamily = 'Sora';
-  static const String monoFontFamily = 'JetBrains Mono';
+  static const String uiFontFamily = 'Geist';
+  static const String displayFontFamily = 'Geist';
+  static const String monoFontFamily = 'Geist Mono';
 
   // ---------------------------------------------------------------------------
   // Typography Helpers
@@ -69,11 +69,11 @@ abstract final class StarkTokens {
   }) {
     return TextStyle(
       fontFamily: displayFontFamily,
-      fontFamilyFallback: const [uiFontFamily, 'Inter', 'sans-serif'],
+      fontFamilyFallback: const ['Inter', 'sans-serif'],
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
-      letterSpacing: letterSpacing ?? (-0.02 * fontSize),
+      letterSpacing: letterSpacing ?? (-0.025 * fontSize),
       height: height,
       fontFeatures: tabularFigures ? const [FontFeature.tabularFigures()] : null,
     );
@@ -107,20 +107,41 @@ abstract final class StarkTokens {
   }) {
     return TextStyle(
       fontFamily: monoFontFamily,
-      fontFamilyFallback: const ['ui-monospace', 'SFMono-Regular', 'monospace'],
+      fontFamilyFallback: const [
+        'JetBrains Mono',
+        'ui-monospace',
+        'SFMono-Regular',
+        'monospace',
+      ],
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
-      letterSpacing: letterSpacing ?? 0.25,
+      letterSpacing: letterSpacing ?? 0.15,
       fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+
+  /// Large metric numerals (KPI counters, chart center readouts, BDT totals)
+  /// using Geist Mono with tight `-0.025em` display tracking and tabular figures.
+  static TextStyle kpiNumericStyle({
+    double fontSize = 28,
+    FontWeight fontWeight = FontWeight.w700,
+    Color? color,
+  }) {
+    return monoStyle(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      letterSpacing: -0.025 * fontSize,
     );
   }
 
   static TextStyle sectionEyebrowStyle(Color color) {
     return TextStyle(
       fontFamily: uiFontFamily,
+      fontFamilyFallback: const ['Inter', 'sans-serif'],
       fontSize: 11,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       letterSpacing: 0.66, // ~0.06em at 11px
       color: color,
     );
@@ -129,9 +150,10 @@ abstract final class StarkTokens {
   static TextStyle fieldLabelStyle(Color color) {
     return TextStyle(
       fontFamily: uiFontFamily,
+      fontFamilyFallback: const ['Inter', 'sans-serif'],
       fontSize: 12,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.15,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.12,
       color: color,
     );
   }

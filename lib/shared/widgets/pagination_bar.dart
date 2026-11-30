@@ -48,11 +48,11 @@ class PaginationBar extends StatelessWidget {
             totalElements == 0
                 ? 'Showing 0 $itemLabel'
                 : 'Showing $start–$end of $totalElements $itemLabel',
-            style: TextStyle(
+            style: StarkTokens.monoStyle(
               color: p.mutedInk,
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              letterSpacing: 0,
             ),
           ),
           Wrap(
@@ -72,11 +72,10 @@ class PaginationBar extends StatelessWidget {
                     value: size,
                     isDense: true,
                     underline: const SizedBox.shrink(),
-                    style: TextStyle(
+                    style: StarkTokens.monoStyle(
                       color: p.ink,
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                     items: const [10, 20, 50]
                         .map(
@@ -96,11 +95,11 @@ class PaginationBar extends StatelessWidget {
               ),
               Text(
                 totalPages <= 0 ? 'Page 1 of 1' : 'Page ${page + 1} of $totalPages',
-                style: TextStyle(
+                style: StarkTokens.monoStyle(
                   color: p.ink,
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                  letterSpacing: 0,
                 ),
               ),
               Row(

@@ -231,7 +231,7 @@ class _StarkSidebar extends StatelessWidget {
                             style: StarkTokens.displayStyle(
                               color: Colors.white,
                               fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 1.8,
                               height: 1.05,
                             ),

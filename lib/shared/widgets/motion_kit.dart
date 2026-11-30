@@ -571,7 +571,7 @@ class SectionCardHeader extends StatelessWidget {
                 style: StarkTokens.displayStyle(
                   color: p.ink,
                   fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -579,7 +579,11 @@ class SectionCardHeader extends StatelessWidget {
                 const SizedBox(height: 1.5),
                 Text(
                   subtitle!,
-                  style: TextStyle(color: p.subtleInk, fontSize: 12),
+                  style: TextStyle(
+                    color: p.subtleInk,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -661,6 +665,7 @@ class ResponsivePageHeader extends StatelessWidget {
                       style: TextStyle(
                         color: p.mutedInk,
                         fontSize: 13.5,
+                        fontWeight: FontWeight.w400,
                         height: 1.4,
                       ),
                     ),
